@@ -3,7 +3,7 @@ import React from 'react';
 import { StyleProp, StyleSheet, Text, View, ViewStyle } from 'react-native';
 import { AlertCircle, CheckCircle, Clock } from 'lucide-react-native';
 import { ItemStatus } from '@/domain/types';
-import { getStatus, getStatusLabel } from '@/domain/status';
+import { getShortStatusLabel, getStatus, getStatusLabel } from '@/domain/status';
 import { colors, radius, spacing, typography } from '@/theme/tokens';
 
 export interface StatusBadgeProps {
@@ -11,6 +11,7 @@ export interface StatusBadgeProps {
   label?: string;
   expiryDate?: string;
   reminderDays?: number;
+  compact?: boolean;
   style?: StyleProp<ViewStyle>;
   testID?: string;
 }
@@ -20,6 +21,7 @@ export function StatusBadge({
   label: propLabel,
   expiryDate,
   reminderDays = 2,
+  compact = false,
   style,
   testID,
 }: StatusBadgeProps) {
@@ -70,7 +72,7 @@ export function StatusBadge({
           { color: theme.fg },
         ]}
       >
-        {resolvedLabel}
+        {compact && expiryDate ? getShortStatusLabel(expiryDate) : resolvedLabel}
       </Text>
     </View>
   );

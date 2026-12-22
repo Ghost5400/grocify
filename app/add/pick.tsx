@@ -1,7 +1,7 @@
 // app/add/pick.tsx
 // Item Picker screen per UIUX.md Section 9.1 and Kickoff Phase 4 specs.
 
-import React, { useMemo, useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import {
   FlatList,
   Platform,
@@ -16,17 +16,19 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as Haptics from 'expo-haptics';
 import Animated, { FadeIn, FadeInDown } from 'react-native-reanimated';
-import { ChevronLeft, Search, X } from 'lucide-react-native';
-
-const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
+import { ChevronLeft, Plus, Search, X } from 'lucide-react-native';
 import { FridgeFrame } from '@/components/FridgeFrame';
 import { ItemImage } from '@/components/ItemImage';
+import { PrimaryButton } from '@/components/PrimaryButton';
 import { ScreenHeader } from '@/components/ScreenHeader';
-import { CATALOG } from '@/data/catalog';
+import { createCustomEntry, searchCatalog, toCustomName } from '@/data/catalog';
 import { COMPARTMENTS } from '@/data/compartments';
+import { foodKey, getStock } from '@/domain/insights';
 import { CatalogEntry, CompartmentId } from '@/domain/types';
 import { CompartmentChipSelector } from '@/features/add-item/CompartmentChipSelector';
+import { useGoBack } from '@/hooks/useGoBack';
 import { useDraftStore } from '@/store/draftStore';
+import { useFridgeStore } from '@/store/fridgeStore';
 import {
   colors,
   compartmentTheme,
@@ -35,6 +37,10 @@ import {
   spacing,
   typography,
 } from '@/theme/tokens';
+
+const COLUMNS = 3;
+
+type Tile = CatalogEntry | 'custom' | 'spacer';
 
 export default function ItemPickerScreen() {
   const router = useRouter();
@@ -63,16 +69,25 @@ export default function ItemPickerScreen() {
   const setExpiryDate = useDraftStore((state) => state.setExpiryDate);
   const setReminderDays = useDraftStore((state) => state.setReminderDays);
 
-  const filteredItems = useMemo(() => {
-    const compartmentItems = CATALOG.filter(
-      (entry) => entry.compartment === activeCompartment
-    );
-    const query = searchQuery.trim().toLowerCase();
-    if (!query) return compartmentItems;
-    return compartmentItems.filter((entry) =>
-      entry.name.toLowerCase().includes(query)
-    );
-  }, [activeCompartment, searchQuery]);
+  const defaultReminderDays = useFridgeStore((state) => state.settings.defaultReminderDays);
+  const items = useFridgeStore((state) => state.items);
+  const stock = useMemo(() => getStock(items), [items]);
+  const searchRef = useRef<TextInput>(null);
+
+  const customName = toCustomName(searchQuery);
+
+  const filteredItems = useMemo(
+    () => searchCatalog(searchQuery, activeCompartment, hasPreselectedCompartment),
+    [activeCompartment, hasPreselectedCompartment, searchQuery]
+  );
+
+  // Append the custom tile, then pad the last row so every tile has equal width
+  const tiles = useMemo<Tile[]>(() => {
+    if (filteredItems.length === 0) return [];
+    const list: Tile[] = [...filteredItems, 'custom'];
+    while (list.length % COLUMNS !== 0) list.push('spacer');
+    return list;
+  }, [filteredItems]);
 
   const handleSelectItem = (entry: CatalogEntry) => {
     if (Platform.OS !== 'web') {
@@ -86,14 +101,20 @@ export default function ItemPickerScreen() {
     setCatalogEntry(entry);
     setQuantity(1);
     setExpiryDate(null);
-    setReminderDays(2);
+    setReminderDays(defaultReminderDays);
 
     router.push('/add/details');
   };
 
-  const handleBack = () => {
-    router.back();
+  const handleCustomItem = () => {
+    if (!customName) {
+      searchRef.current?.focus();
+      return;
+    }
+    handleSelectItem(createCustomEntry(customName, activeCompartment));
   };
+
+  const handleBack = useGoBack();
 
   return (
     <View style={styles.screen}>
@@ -117,7 +138,7 @@ export default function ItemPickerScreen() {
             {hasPreselectedCompartment ? (
               <ScreenHeader
                 compartment={activeCompartment}
-                title={`Add to ${COMPARTMENTS[activeCompartment].name}`}
+                title={`Add to ${COMPARTMENTS[activeCompartment].chipName}`}
                 height={56}
                 showBack={true}
                 onBack={handleBack}
@@ -169,10 +190,11 @@ export default function ItemPickerScreen() {
                 style={styles.searchIcon}
               />
               <TextInput
+                ref={searchRef}
                 testID="picker-search-input"
                 value={searchQuery}
                 onChangeText={setSearchQuery}
-                placeholder="Search items"
+                placeholder="Search or type a new item"
                 placeholderTextColor={colors.placeholder}
                 style={[styles.searchInput, typography.body]}
                 accessibilityLabel="Search items"
@@ -197,59 +219,113 @@ export default function ItemPickerScreen() {
           {/* 3-Column Item Grid */}
           <FlatList
             testID="picker-item-grid"
-            data={filteredItems}
-            keyExtractor={(item) => item.id}
-            numColumns={3}
+            data={tiles}
+            keyExtractor={(item, index) => (typeof item === 'string' ? `${item}-${index}` : item.id)}
+            numColumns={COLUMNS}
+            keyboardShouldPersistTaps="handled"
             columnWrapperStyle={styles.gridRow}
             contentContainerStyle={styles.gridContent}
             showsVerticalScrollIndicator={false}
-            renderItem={({ item }) => (
-              <AnimatedPressable
-                entering={FadeIn.duration(200)}
-                testID={`picker-tile-${item.id}`}
-                onPress={() => handleSelectItem(item)}
-                accessibilityRole="button"
-                accessibilityLabel={`Select ${item.name}`}
-                style={({ pressed }: { pressed: boolean }) => [
-                  styles.tile,
-                  elevation.elev1,
-                  {
-                    backgroundColor: theme.tint,
-                  },
-                  pressed && styles.tilePressed,
-                ]}
-              >
-                {/* 1 pt inner white border */}
-                <View style={styles.tileInnerBorder} pointerEvents="none" />
+            renderItem={({ item }) => {
+              if (item === 'spacer') return <View style={styles.tileSlot} />;
 
-                {/* 64 pt Image */}
-                <View style={styles.tileImageWrapper} pointerEvents="none">
-                  <ItemImage
-                    name={item.name}
-                    compartment={item.compartment}
-                    catalogId={item.id}
-                    size={64}
-                  />
-                </View>
+              if (item === 'custom') {
+                return (
+                  <View style={styles.tileSlot}>
+                    <Pressable
+                      testID="picker-custom-tile"
+                      onPress={handleCustomItem}
+                      accessibilityRole="button"
+                      accessibilityLabel={
+                        customName ? `Add ${customName} as a custom item` : 'Custom item'
+                      }
+                      style={({ pressed }) => [
+                        styles.tile,
+                        styles.customTile,
+                        { borderColor: theme.accent },
+                        pressed && styles.tilePressed,
+                      ]}
+                    >
+                      <View style={styles.tileImageWrapper}>
+                        <Plus size={28} color={theme.ink} strokeWidth={2} />
+                      </View>
+                      <Text
+                        style={[styles.tileName, typography.label, { color: theme.ink }]}
+                        numberOfLines={2}
+                      >
+                        {customName ? `Add “${customName}”` : 'Custom item'}
+                      </Text>
+                    </Pressable>
+                  </View>
+                );
+              }
 
-                {/* Name Label */}
-                <Text
-                  style={[
-                    styles.tileName,
-                    typography.label,
-                    { color: theme.ink },
-                  ]}
-                  numberOfLines={2}
-                >
-                  {item.name}
-                </Text>
-              </AnimatedPressable>
-            )}
+              const tileTheme = compartmentTheme[item.compartment];
+              const inFridge = stock.get(foodKey({ catalogId: item.id, name: item.name }));
+              return (
+                <Animated.View entering={FadeIn.duration(200)} style={styles.tileSlot}>
+                  <Pressable
+                    testID={`picker-tile-${item.id}`}
+                    onPress={() => handleSelectItem(item)}
+                    accessibilityRole="button"
+                    accessibilityLabel={
+                      inFridge
+                        ? `Select ${item.name}, ${inFridge.quantity} already in your fridge`
+                        : `Select ${item.name}`
+                    }
+                    style={({ pressed }) => [
+                      styles.tile,
+                      elevation.elev1,
+                      { backgroundColor: tileTheme.tint },
+                      pressed && styles.tilePressed,
+                    ]}
+                  >
+                    {/* 1 pt inner white border */}
+                    <View style={styles.tileInnerBorder} pointerEvents="none" />
+
+                    {/* 64 pt Image */}
+                    <View style={styles.tileImageWrapper} pointerEvents="none">
+                      <ItemImage
+                        name={item.name}
+                        compartment={item.compartment}
+                        catalogId={item.id}
+                        size={64}
+                      />
+                    </View>
+
+                    {/* Name Label */}
+                    <Text
+                      style={[styles.tileName, typography.label, { color: tileTheme.ink }]}
+                      numberOfLines={2}
+                    >
+                      {item.name}
+                    </Text>
+
+                    {inFridge && (
+                      <View style={styles.stockBadge} testID={`picker-stock-${item.id}`}>
+                        <Text style={[typography.label, styles.stockBadgeText]}>
+                          Have {inFridge.quantity}
+                        </Text>
+                      </View>
+                    )}
+                  </Pressable>
+                </Animated.View>
+              );
+            }}
             ListEmptyComponent={
               <View style={styles.emptyContainer}>
                 <Text style={[styles.emptyText, typography.body]}>
                   No items match. Try another name.
                 </Text>
+                {customName ? (
+                  <View style={styles.emptyAction}>
+                    <PrimaryButton
+                      testID="picker-add-custom"
+                      label={`Add “${customName}”`}
+                      onPress={handleCustomItem}
+                    />
+                  </View>
+                ) : null}
               </View>
             }
           />
@@ -345,12 +421,13 @@ const styles = StyleSheet.create({
     flexGrow: 1,
   },
   gridRow: {
-    justifyContent: 'space-between',
     marginBottom: 12,
     gap: 10,
   },
-  tile: {
+  tileSlot: {
     flex: 1,
+  },
+  tile: {
     height: 124,
     borderRadius: radius.lg, // 24
     alignItems: 'center',
@@ -359,7 +436,23 @@ const styles = StyleSheet.create({
     paddingHorizontal: 6,
     position: 'relative',
     overflow: 'hidden',
-    maxWidth: '32%',
+  },
+  customTile: {
+    borderWidth: 1.5,
+    borderStyle: 'dashed',
+  },
+  stockBadge: {
+    position: 'absolute',
+    top: 6,
+    right: 6,
+    paddingHorizontal: 6,
+    borderRadius: radius.full,
+    backgroundColor: colors.brand.forest,
+  },
+  stockBadgeText: {
+    color: colors.white,
+    fontSize: 11,
+    lineHeight: 16,
   },
   tilePressed: {
     opacity: 0.85,
@@ -387,6 +480,10 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     paddingVertical: spacing.huge,
     paddingHorizontal: spacing.xl,
+  },
+  emptyAction: {
+    width: '100%',
+    marginTop: spacing.lg,
   },
   emptyText: {
     color: colors.ink.slateSoft,

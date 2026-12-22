@@ -13,7 +13,7 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
-import { Trash2, X } from 'lucide-react-native';
+import { Trash2, Utensils, X } from 'lucide-react-native';
 import { isBefore, parseISO, startOfDay } from 'date-fns';
 import { DateField } from '@/components/DateField';
 import { ItemImage } from '@/components/ItemImage';
@@ -25,6 +25,7 @@ import {
   colors,
   compartmentTheme,
   elevation,
+  layout,
   radius,
   spacing,
   typography,
@@ -35,6 +36,7 @@ export interface EditItemSheetProps {
   item: Item | null;
   onSave: (patch: { quantity: number; expiryDate: string; reminderDays: number }) => void;
   onDelete: () => void;
+  onUsedUp?: () => void;
   onClose: () => void;
 }
 
@@ -43,6 +45,7 @@ export function EditItemSheet({
   item,
   onSave,
   onDelete,
+  onUsedUp,
   onClose,
 }: EditItemSheetProps) {
   const [quantity, setQuantity] = useState(item?.quantity ?? 1);
@@ -78,17 +81,8 @@ export function EditItemSheet({
   };
 
   return (
-    <Modal
-      visible={visible}
-      transparent
-      animationType="slide"
-      onRequestClose={onClose}
-    >
-      <Pressable
-        style={styles.backdrop}
-        onPress={onClose}
-        testID="edit-sheet-backdrop"
-      >
+    <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
+      <Pressable style={styles.backdrop} onPress={onClose} testID="edit-sheet-backdrop">
         <View style={styles.sheetContainer}>
           <Pressable
             style={[styles.sheet, elevation.elev2]}
@@ -146,16 +140,9 @@ export function EditItemSheet({
                 <View style={styles.formPanelBorder} pointerEvents="none" />
 
                 {/* Quantity */}
-                <Text style={[styles.fieldLabel, typography.label]}>
-                  Quantity
-                </Text>
+                <Text style={[styles.fieldLabel, typography.label]}>Quantity</Text>
                 <View style={styles.stepperWrapper}>
-                  <QuantityStepper
-                    value={quantity}
-                    onChange={setQuantity}
-                    min={1}
-                    max={99}
-                  />
+                  <QuantityStepper value={quantity} onChange={setQuantity} min={1} max={99} />
                 </View>
 
                 {/* Expiry Date */}
@@ -166,20 +153,13 @@ export function EditItemSheet({
                     label="Expiry date"
                     placeholder="DD / MM / YYYY"
                     error={isPastDate ? 'Pick today or a later date' : false}
-                    helperText="We'll remind you before it expires."
                   />
                 </View>
               </View>
 
               {/* Reminder Lead Time */}
               <View style={styles.reminderCard}>
-                <Text style={[styles.reminderHeading, typography.label]}>
-                  Reminder lead time
-                </Text>
-                <ReminderChipGroup
-                  selectedDays={reminderDays}
-                  onSelect={setReminderDays}
-                />
+                <ReminderChipGroup selectedDays={reminderDays} onSelect={setReminderDays} />
               </View>
 
               {/* Action Buttons */}
@@ -192,18 +172,33 @@ export function EditItemSheet({
                   onPress={handleSave}
                 />
 
-                <TouchableOpacity
-                  testID="edit-sheet-delete-btn"
-                  onPress={onDelete}
-                  accessibilityRole="button"
-                  accessibilityLabel={`Remove ${item.name}`}
-                  style={styles.deleteRow}
-                >
-                  <Trash2 size={18} color={colors.status.expired.fg} strokeWidth={2} />
-                  <Text style={[styles.deleteText, typography.button]}>
-                    Remove item
-                  </Text>
-                </TouchableOpacity>
+                <View style={styles.secondaryRow}>
+                  {onUsedUp && (
+                    <TouchableOpacity
+                      testID="edit-sheet-used-btn"
+                      onPress={onUsedUp}
+                      accessibilityRole="button"
+                      accessibilityLabel={`Mark ${item.name} as used up`}
+                      style={styles.deleteRow}
+                    >
+                      <Utensils size={18} color={colors.brand.forest} strokeWidth={2} />
+                      <Text style={[styles.deleteText, typography.button, styles.usedText]}>
+                        Used it up
+                      </Text>
+                    </TouchableOpacity>
+                  )}
+
+                  <TouchableOpacity
+                    testID="edit-sheet-delete-btn"
+                    onPress={onDelete}
+                    accessibilityRole="button"
+                    accessibilityLabel={`Remove ${item.name}`}
+                    style={styles.deleteRow}
+                  >
+                    <Trash2 size={18} color={colors.status.expired.fg} strokeWidth={2} />
+                    <Text style={[styles.deleteText, typography.button]}>Remove item</Text>
+                  </TouchableOpacity>
+                </View>
               </View>
             </ScrollView>
           </Pressable>
@@ -221,6 +216,9 @@ const styles = StyleSheet.create({
   },
   sheetContainer: {
     width: '100%',
+    maxWidth: layout.maxContentWidth,
+    maxHeight: '90%',
+    alignSelf: 'center',
     justifyContent: 'flex-end',
   },
   sheet: {
@@ -229,8 +227,8 @@ const styles = StyleSheet.create({
     borderTopRightRadius: 28,
     paddingHorizontal: spacing.xl,
     paddingTop: spacing.md,
-    paddingBottom: spacing.xxl,
-    maxHeight: '90%',
+    paddingBottom: spacing.md,
+    flexShrink: 1,
   },
   handle: {
     width: 40,
@@ -312,15 +310,19 @@ const styles = StyleSheet.create({
     padding: spacing.md,
     marginBottom: spacing.xl,
   },
-  reminderHeading: {
-    color: colors.ink.label,
-    marginBottom: spacing.sm,
-  },
   actions: {
     width: '100%',
     gap: spacing.md,
   },
+  secondaryRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-evenly',
+  },
+  usedText: {
+    color: colors.brand.forest,
+  },
   deleteRow: {
+    minHeight: 44,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',

@@ -92,8 +92,9 @@ export function ItemRow({
           >
             {name}
           </Text>
-          <Text style={[styles.subtitle, typography.caption]}>
-            {subtitle}
+          <Text style={[styles.subtitle, typography.caption]} numberOfLines={1}>
+            {/* The badge already says "expires"; repeating it here overflows on phones */}
+            Qty {quantity} · {formattedDate}
           </Text>
         </View>
 
@@ -102,6 +103,7 @@ export function ItemRow({
           <StatusBadge
             expiryDate={expiryDate}
             reminderDays={reminderDays}
+            compact
           />
         </View>
       </Pressable>

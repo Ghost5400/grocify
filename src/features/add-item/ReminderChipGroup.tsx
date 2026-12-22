@@ -14,6 +14,7 @@ import {
 import * as Haptics from 'expo-haptics';
 import { Bell } from 'lucide-react-native';
 import { colors, radius, spacing, typography } from '@/theme/tokens';
+import { REMINDER_HELPER, REMINDER_LABEL } from '@/utils/reminderCopy';
 
 export interface ReminderOption {
   label: string;
@@ -56,7 +57,7 @@ export function ReminderChipGroup({
       {/* Label Row with Bell Icon */}
       <View style={styles.headerRow}>
         <Bell size={18} color={colors.ink.label} strokeWidth={2.2} />
-        <Text style={[styles.label, typography.label]}>Remind me</Text>
+        <Text style={[styles.label, typography.label]}>{REMINDER_LABEL}</Text>
       </View>
 
       {/* 4 Chips */}
@@ -99,7 +100,7 @@ export function ReminderChipGroup({
 
       {/* Helper text */}
       <Text style={[styles.helperText, typography.caption]}>
-        You'll get a notification on the morning of that day.
+        {REMINDER_HELPER}
       </Text>
     </View>
   );

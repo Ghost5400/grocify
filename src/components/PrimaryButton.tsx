@@ -12,6 +12,7 @@ import Animated from 'react-native-reanimated';
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 import { ArrowRight, Check } from 'lucide-react-native';
 import { usePressScale } from '@/hooks/usePressScale';
+import { useSvgId } from '@/hooks/useSvgId';
 import { colors, elevation, radius, spacing, typography } from '@/theme/tokens';
 
 export interface PrimaryButtonProps {
@@ -33,6 +34,7 @@ export function PrimaryButton({
   testID,
   accessibilityLabel,
 }: PrimaryButtonProps) {
+  const gradientId = useSvgId('buttonGrad');
   const { animatedStyle, onPressIn, onPressOut } = usePressScale({
     targetScale: 0.98,
     inDuration: 90,
@@ -76,12 +78,12 @@ export function PrimaryButton({
         {!disabled && (
           <Svg style={StyleSheet.absoluteFill} width="100%" height="100%">
             <Defs>
-              <LinearGradient id="buttonGrad" x1="0" y1="0" x2="0" y2="1">
+              <LinearGradient id={gradientId} x1="0" y1="0" x2="0" y2="1">
                 <Stop offset="0%" stopColor={colors.brand.forestTop} />
                 <Stop offset="100%" stopColor={colors.brand.forestBottom} />
               </LinearGradient>
             </Defs>
-            <Rect width="100%" height="100%" fill="url(#buttonGrad)" rx={radius.xl} />
+            <Rect width="100%" height="100%" fill={`url(#${gradientId})`} rx={radius.xl} />
           </Svg>
         )}
 

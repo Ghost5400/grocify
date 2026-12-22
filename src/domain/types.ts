@@ -24,8 +24,18 @@ export interface Settings {
   hasPromptedNotificationPermission?: boolean;
 }
 
+export type SortMode = 'expiry' | 'name' | 'added';
+
+/** What happened to an item that left the fridge. */
+export interface HistoryEntry {
+  itemId: string;
+  name: string;
+  outcome: 'used' | 'wasted';
+  at: string; // ISO 8601 timestamp
+}
+
 export interface CatalogEntry {
-  id: string;
+  id: string; // empty for custom items typed by the user
   name: string;
   compartment: CompartmentId;
   imageKey: string;
@@ -35,6 +45,8 @@ export interface CatalogEntry {
 export interface CompartmentInfo {
   id: CompartmentId;
   name: string;
+  shortName: string; // screen headers
+  chipName: string; // chips and "Add to ..." titles
   icon: string;
 }
 

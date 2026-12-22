@@ -7,6 +7,7 @@ import Svg, { Defs, LinearGradient, Line, Rect, Stop } from 'react-native-svg';
 import { LightStrip } from '@/components/LightStrip';
 import { ItemImage } from '@/components/ItemImage';
 import { CompartmentId } from '@/domain/types';
+import { useSvgId } from '@/hooks/useSvgId';
 import { compartmentTheme, radius } from '@/theme/tokens';
 
 export interface ItemShowcaseCavityProps {
@@ -29,6 +30,7 @@ export function ItemShowcaseCavity({
   testID = 'item-showcase-cavity',
 }: ItemShowcaseCavityProps) {
   const theme = compartmentTheme[compartment];
+  const gradientId = useSvgId('cavityGrad');
 
   return (
     <View
@@ -46,7 +48,7 @@ export function ItemShowcaseCavity({
       <Svg style={StyleSheet.absoluteFill} width="100%" height="100%">
         <Defs>
           <LinearGradient
-            id={`cavityGrad-${compartment}`}
+            id={gradientId}
             x1="0"
             y1="0"
             x2="0"
@@ -60,7 +62,7 @@ export function ItemShowcaseCavity({
         <Rect
           width="100%"
           height="100%"
-          fill={`url(#cavityGrad-${compartment})`}
+          fill={`url(#${gradientId})`}
           rx={20}
         />
 

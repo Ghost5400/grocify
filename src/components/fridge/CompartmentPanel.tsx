@@ -7,6 +7,7 @@ import {
   Pressable,
   StyleProp,
   StyleSheet,
+  Text,
   View,
   ViewStyle,
 } from 'react-native';
@@ -18,12 +19,15 @@ import Animated, {
 } from 'react-native-reanimated';
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 import * as Haptics from 'expo-haptics';
+import { AlertCircle } from 'lucide-react-native';
 import { LightStrip } from '@/components/LightStrip';
 import { ScreenHeader } from '@/components/ScreenHeader';
 import { ShelfPreview } from '@/components/fridge/ShelfPreview';
 import { CompartmentId, Item } from '@/domain/types';
 import { usePressScale } from '@/hooks/usePressScale';
-import { compartmentTheme } from '@/theme/tokens';
+import { useSvgId } from '@/hooks/useSvgId';
+import { selectCompartmentSummary } from '@/store/fridgeStore';
+import { colors, compartmentTheme, radius, typography } from '@/theme/tokens';
 
 export interface CompartmentPanelProps {
   compartment: CompartmentId;
@@ -47,6 +51,17 @@ export function CompartmentPanel({
   testID,
 }: CompartmentPanelProps) {
   const theme = compartmentTheme[compartment];
+  const gradientId = useSvgId('panelGrad');
+
+  const { expiredCount, expiringSoonCount } = selectCompartmentSummary(items, compartment);
+  const urgentCount = expiredCount + expiringSoonCount;
+  const countLabel = [
+    `${items.length} ${items.length === 1 ? 'item' : 'items'}`,
+    expiredCount > 0 && `${expiredCount} expired`,
+    expiringSoonCount > 0 && `${expiringSoonCount} expiring soon`,
+  ]
+    .filter(Boolean)
+    .join(', ');
 
   const { animatedStyle, onPressIn, onPressOut } = usePressScale({
     targetScale: 0.985,
@@ -88,7 +103,7 @@ export function CompartmentPanel({
         onPressIn={onPressIn}
         onPressOut={onPressOut}
         accessibilityRole="button"
-        accessibilityLabel={`Open ${name}, ${items.length} ${items.length === 1 ? 'item' : 'items'}`}
+        accessibilityLabel={`Open ${name}, ${countLabel}`}
         style={[
           styles.panel,
           {
@@ -103,7 +118,7 @@ export function CompartmentPanel({
         <Svg style={StyleSheet.absoluteFill} width="100%" height="100%">
           <Defs>
             <LinearGradient
-              id={`panelGrad-${compartment}`}
+              id={gradientId}
               x1="0"
               y1="0"
               x2="0"
@@ -116,7 +131,7 @@ export function CompartmentPanel({
           <Rect
             width="100%"
             height="100%"
-            fill={`url(#panelGrad-${compartment})`}
+            fill={`url(#${gradientId})`}
           />
         </Svg>
 
@@ -148,6 +163,21 @@ export function CompartmentPanel({
             circleSize={44}
             showChevronRight={true}
           />
+          {urgentCount > 0 && (
+            <View
+              testID={`compartment-badge-${compartment}`}
+              style={[
+                styles.badge,
+                {
+                  backgroundColor:
+                    expiredCount > 0 ? colors.status.expired.fg : colors.status.expiringSoon.fg,
+                },
+              ]}
+            >
+              <AlertCircle size={12} color={colors.white} strokeWidth={2.6} />
+              <Text style={[typography.label, styles.badgeText]}>{urgentCount}</Text>
+            </View>
+          )}
         </View>
 
         {/* Shelf Preview area with items */}
@@ -207,6 +237,22 @@ const styles = StyleSheet.create({
   headerPillWrapper: {
     paddingHorizontal: 12,
     marginTop: 10,
+  },
+  badge: {
+    position: 'absolute',
+    top: -6,
+    right: 18,
+    height: 20,
+    paddingHorizontal: 6,
+    borderRadius: radius.full,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 3,
+  },
+  badgeText: {
+    color: colors.white,
+    fontSize: 12,
+    lineHeight: 16,
   },
   shelfArea: {
     width: '100%',

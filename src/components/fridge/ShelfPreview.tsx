@@ -24,6 +24,8 @@ export function ShelfPreview({
 }: ShelfPreviewProps) {
   const theme = compartmentTheme[compartment];
   const displayItems = items.slice(0, maxVisible);
+  const hiddenCount = items.length - displayItems.length;
+  const imageSize = displayItems.length > 4 ? 52 : 64; // six fit on a 360 pt phone
   const isEmpty = displayItems.length === 0;
 
   return (
@@ -61,13 +63,18 @@ export function ShelfPreview({
                     name={item.name}
                     compartment={compartment}
                     catalogId={item.catalogId ?? undefined}
-                    size={64}
+                    size={imageSize}
                   />
                   {/* Soft contact shadow ellipse beneath the item */}
                   <View style={styles.contactShadow} />
                 </View>
               );
             })}
+            {hiddenCount > 0 && (
+              <Text style={[typography.label, styles.moreText, { color: theme.ink }]}>
+                +{hiddenCount}
+              </Text>
+            )}
           </View>
         )}
       </View>
@@ -111,6 +118,10 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'flex-end',
     position: 'relative',
+  },
+  moreText: {
+    marginLeft: 'auto',
+    marginBottom: 10,
   },
   overlappingItem: {
     marginRight: -8,

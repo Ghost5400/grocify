@@ -47,8 +47,8 @@ export function CompartmentChipSelector({
         const isSelected = comp.id === selectedCompartment;
         const theme = compartmentTheme[comp.id];
 
-        // Shorten Packed & Miscellaneous for compact chip width
-        const displayName = comp.id === 'packed' ? 'Packed & Misc' : comp.name;
+        const displayName = comp.shortName;
+        const chipLabel = comp.chipName;
 
         return (
           <Pressable
@@ -82,7 +82,7 @@ export function CompartmentChipSelector({
               ]}
               numberOfLines={1}
             >
-              {displayName}
+              {chipLabel}
             </Text>
           </Pressable>
         );
@@ -100,13 +100,15 @@ const styles = StyleSheet.create({
     gap: spacing.sm,
   },
   chip: {
-    flex: 1,
+    flexGrow: 1,
+    flexShrink: 1,
+    flexBasis: 'auto',
     height: 44,
     borderRadius: radius.full,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    paddingHorizontal: spacing.sm,
+    paddingHorizontal: 6,
     gap: 6,
     borderWidth: 1,
   },

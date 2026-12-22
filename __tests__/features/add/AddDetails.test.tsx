@@ -8,12 +8,15 @@ import { ISO_DATE_FORMAT } from '@/utils/date';
 
 const mockPush = jest.fn();
 const mockBack = jest.fn();
+const mockReplace = jest.fn();
 
 jest.mock('expo-router', () => ({
+  useFocusEffect: (effect: () => void) => jest.requireActual('react').useEffect(effect, [effect]),
   useRouter: () => ({
     push: mockPush,
     back: mockBack,
-    replace: jest.fn(),
+    canGoBack: () => true,
+    replace: mockReplace,
   }),
 }));
 
@@ -106,5 +109,29 @@ describe('DetailsScreen', () => {
     await waitFor(() => {
       expect(useDraftStore.getState().quantity).toBe(1);
     });
+  });
+
+  it('fills the date from the one-tap suggestion', async () => {
+    useDraftStore.getState().setCatalogEntry({
+      id: 'milk',
+      name: 'Milk',
+      compartment: 'packed',
+      imageKey: 'milk',
+      defaultShelfLifeDays: 5,
+    });
+    await render(<DetailsScreen />);
+    fireEvent.press(screen.getByTestId('date-suggestion'));
+    await waitFor(() => {
+      expect(useDraftStore.getState().expiryDate).toBe(
+        format(addDays(new Date(), 5), ISO_DATE_FORMAT)
+      );
+      expect(screen.queryByTestId('date-suggestion')).toBeNull();
+    });
+  });
+
+  it('returns to the picker when opened without a draft', async () => {
+    useDraftStore.getState().resetDraft();
+    await render(<DetailsScreen />);
+    expect(mockReplace).toHaveBeenCalledWith('/add/pick');
   });
 });

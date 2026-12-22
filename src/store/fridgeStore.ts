@@ -3,8 +3,9 @@
 
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
-import { CompartmentId, CompartmentSummary, Item, Settings } from '../domain/types';
-import { getStatus } from '../domain/status';
+import { findMergeTarget, foodKey, sortItems } from '../domain/insights';
+import { CompartmentId, CompartmentSummary, HistoryEntry, Item, Settings } from '../domain/types';
+import { daysLeft, getStatus } from '../domain/status';
 import { notificationsService } from '../services/notifications';
 import { storageAdapter } from '../services/storage';
 import { generateId } from '../utils/id';
@@ -12,6 +13,8 @@ import { generateId } from '../utils/id';
 export interface FridgeState {
   items: Item[];
   settings: Settings;
+  history: HistoryEntry[];
+  learnedShelfLife: Record<string, number>; // foodKey -> days chosen last time
   hydrated: boolean;
   addItem: (input: Omit<Item, 'id' | 'addedAt' | 'notificationId'>) => Promise<Item>;
   updateItem: (
@@ -19,6 +22,9 @@ export interface FridgeState {
     patch: Partial<Pick<Item, 'quantity' | 'expiryDate' | 'reminderDays'>>
   ) => Promise<void>;
   removeItem: (id: string) => Promise<void>;
+  finishItem: (id: string) => Promise<void>;
+  restoreItem: (item: Item) => Promise<void>;
+  setDefaultReminderDays: (days: number) => void;
   markWelcomeSeen: () => void;
   setHasPromptedNotificationPermission: (prompted: boolean) => void;
   reconcileNotifications: () => Promise<void>;
@@ -33,14 +39,45 @@ const initialSettings: Settings = {
   hasPromptedNotificationPermission: false,
 };
 
+const HISTORY_LIMIT = 500;
+
+function logOutcome(
+  history: HistoryEntry[],
+  item: Item,
+  outcome: HistoryEntry['outcome']
+): HistoryEntry[] {
+  const entry = { itemId: item.id, name: item.name, outcome, at: new Date().toISOString() };
+  return [entry, ...history].slice(0, HISTORY_LIMIT);
+}
+
 export const useFridgeStore = create<FridgeState>()(
   persist(
     (set, get) => ({
       items: [],
       settings: initialSettings,
+      history: [],
+      learnedShelfLife: {},
       hydrated: false,
 
       addItem: async (input) => {
+        // Remember the shelf life the user picked, to suggest it next time
+        const chosenDays = daysLeft(input.expiryDate);
+        if (chosenDays > 0) {
+          set((state) => ({
+            learnedShelfLife: { ...state.learnedShelfLife, [foodKey(input)]: chosenDays },
+          }));
+        }
+
+        // Same food with the same date is one entry, not two rows
+        const existing = findMergeTarget(get().items, input);
+        if (existing) {
+          await get().updateItem(existing.id, {
+            quantity: existing.quantity + input.quantity,
+            reminderDays: input.reminderDays,
+          });
+          return get().items.find((item) => item.id === existing.id) ?? existing;
+        }
+
         const id = generateId();
         const addedAt = new Date().toISOString();
 
@@ -98,7 +135,37 @@ export const useFridgeStore = create<FridgeState>()(
 
         set((state) => ({
           items: state.items.filter((item) => item.id !== id),
+          // Clearing out something past its date means it was wasted
+          history:
+            existingItem && getStatus(existingItem) === 'expired'
+              ? logOutcome(state.history, existingItem, 'wasted')
+              : state.history,
         }));
+      },
+
+      finishItem: async (id) => {
+        const existingItem = get().items.find((item) => item.id === id);
+        if (!existingItem) return;
+        if (existingItem.notificationId) {
+          await notificationsService.cancelItemReminder(existingItem.notificationId);
+        }
+        set((state) => ({
+          items: state.items.filter((item) => item.id !== id),
+          history: logOutcome(state.history, existingItem, 'used'),
+        }));
+      },
+
+      restoreItem: async (item) => {
+        if (get().items.some((current) => current.id === item.id)) return;
+        const notificationId = await notificationsService.scheduleItemReminder(item);
+        set((state) => ({
+          items: [{ ...item, notificationId }, ...state.items],
+          history: state.history.filter((entry) => entry.itemId !== item.id),
+        }));
+      },
+
+      setDefaultReminderDays: (defaultReminderDays) => {
+        set((state) => ({ settings: { ...state.settings, defaultReminderDays } }));
       },
 
       markWelcomeSeen: () => {
@@ -133,6 +200,8 @@ export const useFridgeStore = create<FridgeState>()(
         set({
           items: [],
           settings: initialSettings,
+          history: [],
+          learnedShelfLife: {},
         });
       },
 
@@ -152,6 +221,8 @@ export const useFridgeStore = create<FridgeState>()(
       partialize: (state) => ({
         items: state.items,
         settings: state.settings,
+        history: state.history,
+        learnedShelfLife: state.learnedShelfLife,
       }),
       onRehydrateStorage: () => (state) => {
         state?.setHydrated(true);
@@ -162,13 +233,10 @@ export const useFridgeStore = create<FridgeState>()(
 
 // Selectors
 export function selectItemsByCompartment(items: Item[], compartmentId: CompartmentId): Item[] {
-  return items
-    .filter((item) => item.compartment === compartmentId)
-    .sort((a, b) => {
-      const dateComparison = a.expiryDate.localeCompare(b.expiryDate);
-      if (dateComparison !== 0) return dateComparison;
-      return a.id.localeCompare(b.id);
-    });
+  return sortItems(
+    items.filter((item) => item.compartment === compartmentId),
+    'expiry'
+  );
 }
 
 export function selectTotalCount(items: Item[]): number {

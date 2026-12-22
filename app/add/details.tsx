@@ -1,14 +1,15 @@
 // app/add/details.tsx
 // Add Details screen matching Fridge_Tomato_Add_Item_Screen.png and UIUX.md Section 7.
 
-import React from 'react';
+import React, { useCallback } from 'react';
 import {
   ScrollView,
   StyleSheet,
   Text,
+  useWindowDimensions,
   View,
 } from 'react-native';
-import { useRouter } from 'expo-router';
+import { useFocusEffect, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Animated, { FadeIn, FadeInDown, FadeInUp } from 'react-native-reanimated';
 import { isBefore, parseISO, startOfDay } from 'date-fns';
@@ -20,7 +21,10 @@ import { PrimaryButton } from '@/components/PrimaryButton';
 import { QuantityStepper } from '@/components/QuantityStepper';
 import { ScreenHeader } from '@/components/ScreenHeader';
 import { COMPARTMENTS } from '@/data/compartments';
+import { foodKey, getStock, suggestShelfLife } from '@/domain/insights';
+import { useGoBack } from '@/hooks/useGoBack';
 import { useDraftStore } from '@/store/draftStore';
+import { useFridgeStore } from '@/store/fridgeStore';
 import {
   colors,
   compartmentTheme,
@@ -28,10 +32,13 @@ import {
   spacing,
   typography,
 } from '@/theme/tokens';
+import { formatDateShort } from '@/utils/date';
 
 export default function DetailsScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
+  // Keep Continue visible without scrolling on typical phones
+  const isTallScreen = useWindowDimensions().height >= 900;
 
   const catalogEntry = useDraftStore((state) => state.catalogEntry);
   const compartment = useDraftStore((state) => state.compartment) || 'veggies';
@@ -42,8 +49,26 @@ export default function DetailsScreen() {
   const setExpiryDate = useDraftStore((state) => state.setExpiryDate);
 
   const theme = compartmentTheme[compartment];
-  const compartmentName = COMPARTMENTS[compartment].name;
+  const compartmentName = COMPARTMENTS[compartment].chipName;
   const itemName = catalogEntry?.name || 'Item';
+
+  const items = useFridgeStore((state) => state.items);
+  const learnedShelfLife = useFridgeStore((state) => state.learnedShelfLife);
+  const key = foodKey({ catalogId: catalogEntry?.id, name: itemName });
+  const stock = getStock(items).get(key);
+  const suggestion = suggestShelfLife(
+    learnedShelfLife[key],
+    catalogEntry?.defaultShelfLifeDays
+  );
+
+  // The draft lives in memory and is cleared on save: after a page refresh, or on
+  // coming back here from the fridge, there is no item to add
+  const hasDraft = Boolean(catalogEntry);
+  useFocusEffect(
+    useCallback(() => {
+      if (!hasDraft) router.replace('/add/pick');
+    }, [hasDraft, router])
+  );
 
   // Validation: Expiry date required and must not be in the past
   const isPastDate = expiryDate
@@ -57,9 +82,7 @@ export default function DetailsScreen() {
     }
   };
 
-  const handleBack = () => {
-    router.back();
-  };
+  const handleBack = useGoBack();
 
   return (
     <View style={styles.screen}>
@@ -102,8 +125,8 @@ export default function DetailsScreen() {
                 compartment={compartment}
                 itemName={itemName}
                 catalogId={catalogEntry?.id}
-                height={258}
-                imageSize={180}
+                height={isTallScreen ? 258 : 180}
+                imageSize={isTallScreen ? 180 : 130}
               />
             </Animated.View>
 
@@ -124,6 +147,13 @@ export default function DetailsScreen() {
             >
               {/* 1 pt inner white border */}
               <View style={styles.formPanelBorder} pointerEvents="none" />
+
+              {stock && (
+                <Text style={[styles.stockHint, typography.caption]} testID="details-stock-hint">
+                  Already in your fridge: {stock.quantity}, expires{' '}
+                  {formatDateShort(stock.soonestExpiry)}
+                </Text>
+              )}
 
               {/* Quantity Label */}
               <Text style={[styles.quantityLabel, typography.label]}>
@@ -148,8 +178,8 @@ export default function DetailsScreen() {
                   label="Expiry date"
                   placeholder="DD / MM / YYYY"
                   error={isPastDate ? 'Pick today or a later date' : false}
-                  helperText="We'll remind you before it expires."
-                  suggestedDays={catalogEntry?.defaultShelfLifeDays}
+                  suggestedDays={suggestion?.days}
+                  suggestionLabel={suggestion?.label}
                 />
               </View>
             </Animated.View>
@@ -217,6 +247,11 @@ const styles = StyleSheet.create({
     borderRadius: radius.lg,
     borderWidth: 1,
     borderColor: 'rgba(255, 255, 255, 0.5)',
+  },
+  stockHint: {
+    color: colors.ink.helper,
+    textAlign: 'center',
+    marginBottom: spacing.sm,
   },
   quantityLabel: {
     color: colors.ink.label,

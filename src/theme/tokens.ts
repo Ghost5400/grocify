@@ -101,6 +101,12 @@ export const spacing = {
   huge: 40,
 } as const;
 
+// Phone screens stay this wide on tablets. Laptops get their own layout.
+export const layout = {
+  maxContentWidth: 480,
+  wideBreakpoint: 980, // open-fridge layout from here up
+} as const;
+
 export const radius = {
   sm: 12,
   md: 18,

@@ -14,7 +14,7 @@ describe('DeleteConfirmSheet', () => {
     compartment: 'veggies',
     imageKey: 'tomato',
     quantity: 3,
-    expiryDate: '2026-11-20',
+    expiryDate: '2099-11-20',
     reminderDays: 2,
     notificationId: null,
     addedAt: '2026-10-19T00:00:00.000Z',
@@ -100,5 +100,17 @@ describe('DeleteConfirmSheet', () => {
 
     fireEvent.press(screen.getByTestId('delete-sheet-backdrop'));
     expect(mockCancel).toHaveBeenCalledTimes(1);
+  });
+
+  it('explains that removing an expired item counts as wasted', async () => {
+    await render(
+      <DeleteConfirmSheet
+        visible={true}
+        item={{ ...mockItem, expiryDate: '2020-01-01' }}
+        onConfirm={jest.fn()}
+        onCancel={jest.fn()}
+      />
+    );
+    expect(screen.getByText(/count it as wasted/)).toBeTruthy();
   });
 });

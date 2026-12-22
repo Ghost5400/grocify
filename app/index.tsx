@@ -13,11 +13,23 @@ import Animated, {
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { WelcomeFridge } from '@/components/welcome/WelcomeFridge';
+import { DesktopFridge } from '@/features/desktop/DesktopFridge';
+import { useIsWide } from '@/hooks/useIsWide';
 import { useReducedMotion } from '@/hooks/useReducedMotion';
 import { useFridgeStore } from '@/store/fridgeStore';
 import { colors, motion, spacing } from '@/theme/tokens';
 
-export default function WelcomeScreen() {
+export default function WelcomeRoute() {
+  const markWelcomeSeen = useFridgeStore((state) => state.markWelcomeSeen);
+  // Marking it as seen makes the root layout move on to /fridge
+  return useIsWide() ? (
+    <DesktopFridge startClosed onOpened={markWelcomeSeen} />
+  ) : (
+    <WelcomeScreen />
+  );
+}
+
+function WelcomeScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const reduceMotion = useReducedMotion();

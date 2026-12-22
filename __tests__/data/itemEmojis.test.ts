@@ -21,6 +21,15 @@ describe('itemEmojis', () => {
     expect(getItemEmoji('Red Apple')).toBe('🍎');
   });
 
+  it('matches whole words only', () => {
+    expect(getItemEmoji('Basmati Rice')).toBe('🍚');
+    expect(getItemEmoji('Peanuts')).toBe('🥜');
+    expect(getItemEmoji('Pineapple')).toBe('🍍');
+    expect(getItemEmoji('Pecan Pie', 'packed')).toBe('📦');
+    expect(getItemEmoji('Cherry Tomatoes')).toBe('🍅');
+    expect(getItemEmoji('Tomato Sauce')).toBe('🥫');
+  });
+
   it('falls back to compartment icon when item is unknown', () => {
     expect(getItemEmoji('mysterious food', 'veggies')).toBe('🥬');
     expect(getItemEmoji('mysterious food', 'freezer')).toBe('🧊');

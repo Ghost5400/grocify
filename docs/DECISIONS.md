@@ -43,3 +43,25 @@ This document tracks all design and technical decisions made during the build.
 - **Deep Linking via Notification Tap:** Configured `Notifications.getLastNotificationResponseAsync` and `Notifications.addNotificationResponseReceivedListener` in `app/_layout.tsx` to automatically route users directly to `/compartment/<compartment>` when tapping an expiry notification.
 - **Production Security & Tooling Gating:** Gated dev gallery route (`app/_dev/gallery.tsx`) and sample data seeding behind `__DEV__`, redirecting production users to `/fridge`.
 - **Release Configuration:** Configured `eas.json` with `development`, `preview` (standalone Android APK), and `production` profiles, alongside notification permissions in `app.json`.
+
+## Post-release Improvements (December 2026)
+- **Web compartment pages are pre-rendered:** `generateStaticParams` in `app/compartment/[id].tsx` emits one HTML file per compartment, so refresh and direct links no longer return 404 on static hosting.
+- **SVG gradient ids are unique per instance (`useSvgId`):** On web, ids are page-wide, and a duplicate resolving into a hidden screen painted nothing (invisible "Add to fridge" button).
+- **Fixed-width column (`layout.maxContentWidth`, 480):** The fridge keeps its phone shape on tablets and desktop; bottom sheets match.
+- **Web makes no reminder promises:** Browsers cannot schedule local notifications, so web skips the permission sheet and says the fridge will flag the item instead (`src/utils/reminderCopy.ts`).
+- **Save uses `router.dismissTo('/fridge')`:** `replace` left the finished add screens in the stack, reachable with the system back button.
+- **"Use first" bar:** One line above the fridge naming the item to use next. Expired items are kept separate so the app never suggests eating them. Reuses the status colors.
+- **Compartment badge (FR-F4):** Shows a count beside the `alert-circle`, so urgency is not conveyed by color alone.
+- **Custom items (FR-P3):** The search box doubles as the name field. Without a locked compartment, search covers the whole catalog.
+- **Suggested expiry (FR-A7) is one tap, not prefilled:** The date on the pack may differ, so the user confirms it. The last chosen shelf life per food replaces the catalog default.
+- **Duplicates:** Adding the same food with the same date tops up the existing entry. The picker and details screens show what is already in stock.
+- **Used vs. wasted (FR-I7):** "Used it up" logs *used* and can be undone. Removing an expired item logs *wasted*. Removing a fresh item logs nothing, since it is usually a correction.
+- **Sorting (FR-I5) and default reminder (FR-R6):** A sort toggle in the inventory and a settings sheet on the fridge screen. New icons: `settings-2`, `arrow-up-down`, `utensils`, `undo-2`.
+- **Compact list rows:** The badge shows "2 days left" and the subtitle only the date; the longer text from UIUX 9.3 was clipped on phones.
+
+### Laptop layout (from 980 px)
+- **The open fridge is the whole app:** `DesktopFridge` replaces the stretched phone column. All three compartments are visible at once, and the open door holds the working panel (use first, edit, add), so nothing navigates away. `/add/*` and `/compartment/*` lead back to it.
+- **Shelf-edge tags** carry name, quantity, and days left. Quantity also shows as a bunch of up to three pieces.
+- **Shelves size to the window:** food scales so the fridge fits without scrolling; a full shelf adds another shelf, and the door stays in view while scrolling.
+- **One big motion:** on first visit the closed door swings open about its hinge and becomes the panel. It respects reduced motion.
+- **Blue enamel body** reuses the welcome fridge colors (UIUX 3.2). Screens below 980 px keep the phone design.

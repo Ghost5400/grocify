@@ -11,12 +11,15 @@ import { formatDateLong, ISO_DATE_FORMAT } from '@/utils/date';
 const mockPush = jest.fn();
 const mockBack = jest.fn();
 const mockReplace = jest.fn();
+const mockDismissTo = jest.fn();
 
 jest.mock('expo-router', () => ({
   useRouter: () => ({
     push: mockPush,
     back: mockBack,
+    canGoBack: () => true,
     replace: mockReplace,
+    dismissTo: mockDismissTo,
   }),
 }));
 
@@ -101,7 +104,7 @@ describe('ReviewScreen', () => {
       expect(useDraftStore.getState().catalogEntry).toBeNull();
 
       // Check route replaced with justAdded param
-      expect(mockReplace).toHaveBeenCalledWith({
+      expect(mockDismissTo).toHaveBeenCalledWith({
         pathname: '/fridge',
         params: { justAdded: 'veggies' },
       });
@@ -131,7 +134,7 @@ describe('ReviewScreen', () => {
       expect(ensurePermissionSpy).toHaveBeenCalled();
       expect(useFridgeStore.getState().settings.hasPromptedNotificationPermission).toBe(true);
       expect(useFridgeStore.getState().items.length).toBe(1);
-      expect(mockReplace).toHaveBeenCalledWith({
+      expect(mockDismissTo).toHaveBeenCalledWith({
         pathname: '/fridge',
         params: { justAdded: 'veggies' },
       });
@@ -156,7 +159,7 @@ describe('ReviewScreen', () => {
     await waitFor(() => {
       expect(useFridgeStore.getState().settings.hasPromptedNotificationPermission).toBe(true);
       expect(useFridgeStore.getState().items.length).toBe(1);
-      expect(mockReplace).toHaveBeenCalledWith({
+      expect(mockDismissTo).toHaveBeenCalledWith({
         pathname: '/fridge',
         params: { justAdded: 'veggies' },
       });

@@ -33,6 +33,15 @@ export function getStatus(
   return 'fresh';
 }
 
+/** Compact label for list rows, where the item name needs the space. */
+export function getShortStatusLabel(expiryDate: string, today: Date = new Date()): string {
+  const d = daysLeft(expiryDate, today);
+  if (d < 0) return 'Expired';
+  if (d === 0) return 'Today';
+  if (d === 1) return 'Tomorrow';
+  return `${d} days left`;
+}
+
 /**
  * Returns the human-readable expiry label according to UIUX section 10 and TRD section 7.1.
  */

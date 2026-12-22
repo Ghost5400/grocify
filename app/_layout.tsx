@@ -5,6 +5,7 @@ import React, { useEffect } from 'react';
 import { Platform, StyleSheet, View } from 'react-native';
 import { Stack, usePathname, useRouter, useSegments } from 'expo-router';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
+import Head from 'expo-router/head';
 import * as Notifications from 'expo-notifications';
 import * as SplashScreen from 'expo-splash-screen';
 import {
@@ -15,8 +16,9 @@ import {
   Figtree_700Bold,
   Figtree_800ExtraBold,
 } from '@expo-google-fonts/figtree';
+import { useIsWide } from '@/hooks/useIsWide';
 import { useFridgeStore } from '@/store/fridgeStore';
-import { colors } from '@/theme/tokens';
+import { colors, layout } from '@/theme/tokens';
 
 // Keep the splash screen visible while loading fonts and rehydrating persisted store
 SplashScreen.preventAutoHideAsync().catch(() => {
@@ -24,8 +26,22 @@ SplashScreen.preventAutoHideAsync().catch(() => {
 });
 
 export default function RootLayout() {
+  return (
+    <>
+      {Platform.OS === 'web' && (
+        <Head>
+          <title>GROCIFY</title>
+        </Head>
+      )}
+      <AppShell />
+    </>
+  );
+}
+
+function AppShell() {
   const router = useRouter();
   const segments = useSegments();
+  const isWide = useIsWide();
   const pathname = usePathname();
   const hydrated = useFridgeStore((state) => state.hydrated);
   const hasSeenWelcome = useFridgeStore((state) => state.settings.hasSeenWelcome);
@@ -51,10 +67,7 @@ export default function RootLayout() {
 
     const observer = new MutationObserver((mutations) => {
       for (const mutation of mutations) {
-        if (
-          mutation.type === 'attributes' &&
-          mutation.attributeName === 'aria-hidden'
-        ) {
+        if (mutation.type === 'attributes' && mutation.attributeName === 'aria-hidden') {
           const target = mutation.target as HTMLElement;
           if (
             target &&
@@ -97,11 +110,7 @@ export default function RootLayout() {
 
     function handleNotificationResponse(response: Notifications.NotificationResponse) {
       const compartment = response?.notification?.request?.content?.data?.compartment;
-      if (
-        compartment === 'freezer' ||
-        compartment === 'packed' ||
-        compartment === 'veggies'
-      ) {
+      if (compartment === 'freezer' || compartment === 'packed' || compartment === 'veggies') {
         router.push(`/compartment/${compartment}`);
         Notifications.clearLastNotificationResponseAsync().catch(() => {});
       }
@@ -138,28 +147,53 @@ export default function RootLayout() {
     }
   }, [isReady, hasSeenWelcome, segments, router]);
 
+  // On laptops adding and browsing happen inside the open fridge
+  const section = (segments as string[])[0];
+  useEffect(() => {
+    if (!isReady || !isWide) return;
+    if (section === 'add') router.replace('/fridge?panel=add');
+    if (section === 'compartment') router.replace('/fridge');
+  }, [isReady, isWide, section, router]);
+
   if (!isReady) {
     return <View style={styles.splashFill} />;
   }
 
   return (
     <GestureHandlerRootView style={styles.rootView}>
-      <Stack
-        screenOptions={{
-          headerShown: false,
-          contentStyle: { backgroundColor: colors.canvas },
-          animation: 'fade',
-          animationDuration: 280,
-        }}
-      >
-        <Stack.Screen name="index" options={{ animation: 'fade', animationDuration: 300 }} />
-        <Stack.Screen name="fridge" options={{ animation: 'fade', animationDuration: 300 }} />
-        <Stack.Screen name="compartment/[id]" options={{ animation: 'slide_from_right', animationDuration: 260 }} />
-        <Stack.Screen name="add/pick" options={{ animation: 'slide_from_right', animationDuration: 260 }} />
-        <Stack.Screen name="add/details" options={{ animation: 'slide_from_right', animationDuration: 260 }} />
-        <Stack.Screen name="add/review" options={{ animation: 'slide_from_right', animationDuration: 260 }} />
-        <Stack.Screen name="_dev/gallery" options={{ animation: 'slide_from_bottom', animationDuration: 280 }} />
-      </Stack>
+      <View style={[styles.column, isWide && styles.columnWide]}>
+        <Stack
+          screenOptions={{
+              headerShown: false,
+            contentStyle: { backgroundColor: colors.canvas },
+            animation: 'fade',
+            animationDuration: 280,
+          }}
+        >
+          <Stack.Screen name="index" options={{ animation: 'fade', animationDuration: 300 }} />
+          <Stack.Screen name="fridge" options={{ animation: 'fade', animationDuration: 300 }} />
+          <Stack.Screen
+            name="compartment/[id]"
+            options={{ animation: 'slide_from_right', animationDuration: 260 }}
+          />
+          <Stack.Screen
+            name="add/pick"
+            options={{ animation: 'slide_from_right', animationDuration: 260 }}
+          />
+          <Stack.Screen
+            name="add/details"
+            options={{ animation: 'slide_from_right', animationDuration: 260 }}
+          />
+          <Stack.Screen
+            name="add/review"
+            options={{ animation: 'slide_from_right', animationDuration: 260 }}
+          />
+          <Stack.Screen
+            name="_dev/gallery"
+            options={{ animation: 'slide_from_bottom', animationDuration: 280 }}
+          />
+        </Stack>
+      </View>
     </GestureHandlerRootView>
   );
 }
@@ -171,5 +205,15 @@ const styles = StyleSheet.create({
   },
   rootView: {
     flex: 1,
+    backgroundColor: colors.canvas,
+  },
+  column: {
+    flex: 1,
+    width: '100%',
+    maxWidth: layout.maxContentWidth,
+    alignSelf: 'center',
+  },
+  columnWide: {
+    maxWidth: '100%',
   },
 });

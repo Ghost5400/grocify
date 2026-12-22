@@ -17,6 +17,7 @@ jest.mock('expo-router', () => ({
   useRouter: () => ({
     push: mockPush,
     back: mockBack,
+    canGoBack: () => true,
     replace: mockReplace,
   }),
   useLocalSearchParams: () => mockParams,
@@ -221,6 +222,38 @@ describe('CompartmentInventoryScreen', () => {
     await waitFor(() => {
       const items = useFridgeStore.getState().items;
       expect(items).toHaveLength(0);
+    });
+  });
+
+  it('marks an item as used up and can undo it', async () => {
+    useFridgeStore.getState().seedSampleItemsForDev([
+      {
+        id: 'item-used',
+        name: 'Spinach',
+        catalogId: 'spinach',
+        compartment: 'veggies',
+        imageKey: 'spinach',
+        quantity: 1,
+        expiryDate: dateLater,
+        reminderDays: 2,
+        notificationId: null,
+        addedAt: '2026-10-19T00:00:00.000Z',
+      },
+    ]);
+    await render(<CompartmentInventoryScreen />);
+    fireEvent.press(screen.getByTestId('item-row-item-used'));
+    fireEvent.press(await screen.findByTestId('edit-sheet-used-btn'));
+
+    const undo = await screen.findByTestId('inventory-undo');
+    expect(useFridgeStore.getState().items).toHaveLength(0);
+    expect(useFridgeStore.getState().history).toHaveLength(1);
+
+    await act(async () => {
+      fireEvent.press(undo);
+    });
+    await waitFor(() => {
+      expect(useFridgeStore.getState().items).toHaveLength(1);
+      expect(useFridgeStore.getState().history).toHaveLength(0);
     });
   });
 });

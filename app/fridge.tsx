@@ -18,8 +18,13 @@ import {
   FridgeBase,
   FridgeHeader,
 } from '@/components';
+import { UseFirstBar } from '@/components/fridge/UseFirstBar';
 import { getSampleItems } from '@/data/sampleData';
+import { getAttention } from '@/domain/insights';
 import { CompartmentId } from '@/domain/types';
+import { DesktopFridge } from '@/features/desktop/DesktopFridge';
+import { SettingsSheet } from '@/features/settings/SettingsSheet';
+import { useIsWide } from '@/hooks/useIsWide';
 import {
   selectItemsByCompartment,
   selectTotalCount,
@@ -27,7 +32,12 @@ import {
 } from '@/store/fridgeStore';
 import { colors, elevation, radius, spacing } from '@/theme/tokens';
 
-export default function FridgeScreen() {
+export default function FridgeRoute() {
+  const { panel } = useLocalSearchParams<{ panel?: string }>();
+  return useIsWide() ? <DesktopFridge startAdding={panel === 'add'} /> : <FridgeScreen />;
+}
+
+function FridgeScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const params = useLocalSearchParams<{ justAdded?: CompartmentId }>();
@@ -38,10 +48,14 @@ export default function FridgeScreen() {
       setHighlightedCompartment(params.justAdded);
       const timer = setTimeout(() => {
         setHighlightedCompartment(null);
+        // Clear it, so adding to the same compartment again glows again
+        router.setParams({ justAdded: undefined });
       }, 700);
       return () => clearTimeout(timer);
     }
-  }, [params.justAdded]);
+  }, [params.justAdded, router]);
+
+  const [showSettings, setShowSettings] = useState(false);
 
   const items = useFridgeStore((state) => state.items);
   const resetAllForDev = useFridgeStore((state) => state.resetAllForDev);
@@ -134,9 +148,12 @@ export default function FridgeScreen() {
           <FridgeHeader
             totalCount={totalCount}
             onPressAdd={handlePressAdd}
+            onPressSettings={() => setShowSettings(true)}
             onLongPressWordmark={handleDevMenu}
           />
         </Animated.View>
+
+        <UseFirstBar attention={getAttention(items)} onOpen={handleOpenCompartment} />
 
         {/* Outer Fridge Frame with 6 pt Silver Rim */}
         <Animated.View
@@ -204,6 +221,8 @@ export default function FridgeScreen() {
           </View>
         </Animated.View>
       </ScrollView>
+
+      <SettingsSheet visible={showSettings} onClose={() => setShowSettings(false)} />
     </View>
   );
 }

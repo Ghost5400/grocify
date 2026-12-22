@@ -24,6 +24,7 @@ import { COMPARTMENTS } from '@/data/compartments';
 import { NotificationPermissionSheet } from '@/features/add-item/NotificationPermissionSheet';
 import { ReminderChipGroup } from '@/features/add-item/ReminderChipGroup';
 import { notificationsService } from '@/services/notifications';
+import { useGoBack } from '@/hooks/useGoBack';
 import { useDraftStore } from '@/store/draftStore';
 import { useFridgeStore } from '@/store/fridgeStore';
 import {
@@ -34,6 +35,7 @@ import {
   typography,
 } from '@/theme/tokens';
 import { formatDateLong, getTodayIso } from '@/utils/date';
+import { remindersSupported } from '@/utils/reminderCopy';
 
 export default function ReviewScreen() {
   const router = useRouter();
@@ -68,9 +70,14 @@ export default function ReviewScreen() {
   const compartmentName = COMPARTMENTS[compartment].name;
   const itemName = catalogEntry?.name || 'Grocery Item';
 
-  const handleBack = () => {
-    router.back();
-  };
+  // The draft lives in memory: after a page refresh there is no item to review
+  const hasDraft = Boolean(catalogEntry);
+  useEffect(() => {
+    if (!hasDraft) router.replace('/add/pick');
+    // Only on open; saving clears the draft while this screen is closing
+  }, []);
+
+  const handleBack = useGoBack();
 
   const executeSave = async () => {
     // 1. Persist to fridge store
@@ -78,7 +85,7 @@ export default function ReviewScreen() {
       catalogId: catalogEntry?.id || null,
       name: itemName,
       compartment,
-      imageKey: catalogEntry?.imageKey || 'tomato',
+      imageKey: catalogEntry?.imageKey || 'custom',
       quantity,
       expiryDate,
       reminderDays,
@@ -96,15 +103,16 @@ export default function ReviewScreen() {
     // 3. Clear add-item draft
     resetDraft();
 
-    // 4. Return to fridge with justAdded parameter to trigger highlight glow pulse
-    router.replace({
+    // 4. Close the add flow and glow the compartment. dismissTo, not replace, so the
+    //    system back button cannot reopen the finished (now empty) add screens
+    router.dismissTo({
       pathname: '/fridge',
       params: { justAdded: compartment },
     });
   };
 
   const handleSaveClick = async () => {
-    if (!hasPromptedNotificationPermission) {
+    if (remindersSupported && !hasPromptedNotificationPermission) {
       setShowPermissionSheet(true);
       return;
     }
@@ -231,7 +239,7 @@ export default function ReviewScreen() {
             </Animated.View>
 
             {/* Optional Permission Denied Non-Blocking Hint */}
-            {hasPromptedNotificationPermission && isPermissionGranted === false && (
+            {remindersSupported && hasPromptedNotificationPermission && isPermissionGranted === false && (
               <Animated.View entering={FadeIn.duration(240)} style={styles.permissionNotice} testID="review-permission-hint">
                 <View style={styles.permissionNoticeIconWrap}>
                   <BellOff size={16} color={colors.status.expiringSoon.fg} strokeWidth={2.2} />

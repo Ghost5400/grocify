@@ -15,6 +15,7 @@ import * as Haptics from 'expo-haptics';
 import {
   colors,
   elevation,
+  layout,
   radius,
   spacing,
   typography,
@@ -126,6 +127,9 @@ const styles = StyleSheet.create({
     justifyContent: 'flex-end',
   },
   sheet: {
+    width: '100%',
+    maxWidth: layout.maxContentWidth,
+    alignSelf: 'center',
     backgroundColor: '#FAF7F2',
     borderTopLeftRadius: 28,
     borderTopRightRadius: 28,

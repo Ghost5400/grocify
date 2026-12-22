@@ -7,16 +7,22 @@ export const COMPARTMENTS: Record<CompartmentId, CompartmentInfo> = {
   freezer: {
     id: 'freezer',
     name: 'Freezer',
+    shortName: 'Freezer',
+    chipName: 'Freezer',
     icon: 'snowflake',
   },
   packed: {
     id: 'packed',
     name: 'Packed & Miscellaneous',
+    shortName: 'Packed & Misc',
+    chipName: 'Packed',
     icon: 'package',
   },
   veggies: {
     id: 'veggies',
     name: 'Veggies',
+    shortName: 'Veggies',
+    chipName: 'Veggies',
     icon: 'leaf',
   },
 } as const;

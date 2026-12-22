@@ -39,6 +39,67 @@ export const ITEM_EMOJI_MAP: Record<string, string> = {
   'green-chilli': '🌶️',
 };
 
+// First match wins, so list dishes and forms (juice, sauce) before their ingredients.
+const KEYWORD_EMOJIS: [string[], string][] = [
+  [['juice'], '🧃'],
+  [['sauce', 'ketchup', 'can'], '🥫'],
+  [['jam', 'honey'], '🍯'],
+  [['pizza'], '🍕'],
+  [['fry'], '🍟'],
+  [['paratha', 'roti', 'naan', 'chapati'], '🫓'],
+  [['icecream', 'ice', 'kulfi'], '🍨'],
+  [['cake', 'pastry'], '🍰'],
+  [['cookie', 'biscuit'], '🍪'],
+  [['chocolate'], '🍫'],
+  [['cheese', 'paneer'], '🧀'],
+  [['peanut', 'nut', 'almond', 'cashew'], '🥜'],
+  [['butter', 'ghee'], '🧈'],
+  [['curd', 'yogurt', 'yoghurt', 'cereal', 'oat'], '🥣'],
+  [['milk'], '🥛'],
+  [['egg'], '🥚'],
+  [['bread', 'toast', 'loaf', 'bun'], '🍞'],
+  [['rice', 'biryani'], '🍚'],
+  [['pasta', 'noodle'], '🍝'],
+  [['chicken', 'meat', 'beef', 'pork', 'mutton'], '🍗'],
+  [['prawn', 'shrimp'], '🦐'],
+  [['fish', 'salmon', 'tuna'], '🐟'],
+  [['tomato'], '🍅'],
+  [['brinjal', 'eggplant', 'aubergine'], '🍆'],
+  [['broccoli', 'cauliflower'], '🥦'],
+  [['carrot'], '🥕'],
+  [['chilli', 'chili'], '🌶️'],
+  [['capsicum', 'pepper'], '🫑'],
+  [['cucumber'], '🥒'],
+  [['lettuce', 'cabbage'], '🥬'],
+  [['spinach', 'salad'], '🥗'],
+  [['pea'], '🫛'],
+  [['corn'], '🌽'],
+  [['potato'], '🥔'],
+  [['onion'], '🧅'],
+  [['garlic'], '🧄'],
+  [['ginger'], '🫚'],
+  [['mushroom'], '🍄'],
+  [['avocado'], '🥑'],
+  [['pineapple'], '🍍'],
+  [['apple'], '🍎'],
+  [['banana'], '🍌'],
+  [['orange', 'citrus'], '🍊'],
+  [['lemon', 'lime'], '🍋'],
+  [['strawberry'], '🍓'],
+  [['berry', 'blueberry', 'raspberry'], '🫐'],
+  [['grape'], '🍇'],
+  [['watermelon', 'melon'], '🍉'],
+  [['mango'], '🥭'],
+  [['peach'], '🍑'],
+  [['pear'], '🍐'],
+];
+
+function singular(word: string): string {
+  if (word.endsWith('ies')) return `${word.slice(0, -3)}y`;
+  if (word.endsWith('oes')) return word.slice(0, -2);
+  return word.endsWith('s') ? word.slice(0, -1) : word;
+}
+
 /**
  * Resolves a food item name or catalog ID to an emoji.
  */
@@ -59,69 +120,12 @@ export function getItemEmoji(
     return ITEM_EMOJI_MAP[normalized];
   }
 
-  // Keyword-based matching for variants or custom names
-  if (normalized.includes('tomato')) return '🍅';
-  if (normalized.includes('brinjal') || normalized.includes('eggplant')) return '🍆';
-  if (normalized.includes('broccoli')) return '🥦';
-  if (normalized.includes('cauliflower')) return '🥦';
-  if (normalized.includes('carrot')) return '🥕';
-  if (
-    normalized.includes('capsicum') ||
-    normalized.includes('bell-pepper') ||
-    normalized.includes('chilli') ||
-    normalized.includes('chili') ||
-    normalized.includes('pepper')
-  ) {
-    return normalized.includes('chilli') || normalized.includes('chili') ? '🌶️' : '🫑';
-  }
-  if (normalized.includes('cucumber')) return '🥒';
-  if (normalized.includes('lettuce') || normalized.includes('cabbage')) return '🥬';
-  if (normalized.includes('spinach')) return '🥗';
-  if (normalized.includes('pea')) return '🫛';
-  if (normalized.includes('corn')) return '🌽';
-  if (normalized.includes('potato')) return '🥔';
-  if (normalized.includes('onion')) return '🧅';
-  if (normalized.includes('garlic')) return '🧄';
-  if (normalized.includes('mushroom')) return '🍄';
-  if (normalized.includes('avocado')) return '🥑';
-  if (normalized.includes('apple')) return '🍎';
-  if (normalized.includes('banana')) return '🍌';
-  if (normalized.includes('orange') || normalized.includes('citrus')) return '🍊';
-  if (normalized.includes('lemon') || normalized.includes('lime')) return '🍋';
-  if (normalized.includes('strawberry') || normalized.includes('strawberries')) return '🍓';
-  if (normalized.includes('berry') || normalized.includes('berries')) return '🫐';
-  if (normalized.includes('grape')) return '🍇';
-  if (normalized.includes('watermelon') || normalized.includes('melon')) return '🍉';
-  if (normalized.includes('pizza')) return '🍕';
-  if (normalized.includes('fry') || normalized.includes('fries')) return '🍟';
-  if (normalized.includes('ice-cream') || normalized.includes('icecream') || normalized.includes('ice')) return '🍨';
-  if (
-    normalized.includes('chicken') ||
-    normalized.includes('meat') ||
-    normalized.includes('beef') ||
-    normalized.includes('pork')
-  ) {
-    return '🍗';
-  }
-  if (normalized.includes('fish') || normalized.includes('salmon')) return '🐟';
-  if (normalized.includes('bread') || normalized.includes('toast') || normalized.includes('loaf')) return '🍞';
-  if (normalized.includes('milk')) return '🥛';
-  if (normalized.includes('egg')) return '🥚';
-  if (normalized.includes('cheese')) return '🧀';
-  if (normalized.includes('butter')) return '🧈';
-  if (normalized.includes('curd') || normalized.includes('yogurt')) return '🥣';
-  if (normalized.includes('cereal') || normalized.includes('oats')) return '🥣';
-  if (normalized.includes('jam') || normalized.includes('honey')) return '🍯';
-  if (normalized.includes('juice')) return '🧃';
-  if (normalized.includes('sauce') || normalized.includes('can')) return '🥫';
-  if (
-    normalized.includes('paratha') ||
-    normalized.includes('roti') ||
-    normalized.includes('naan') ||
-    normalized.includes('chapati')
-  ) {
-    return '🫓';
-  }
+  // Match whole words, so "rice" is not ice cream and "peanuts" are not peas
+  const words = normalized.split('-').map(singular);
+  const match = KEYWORD_EMOJIS.find(([keywords]) =>
+    keywords.some((keyword) => words.includes(keyword))
+  );
+  if (match) return match[1];
 
   return getCompartmentFallbackEmoji(compartment);
 }

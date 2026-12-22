@@ -8,7 +8,7 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
-import { ChevronLeft, Package, Plus } from 'lucide-react-native';
+import { ChevronLeft, Plus } from 'lucide-react-native';
 import * as Haptics from 'expo-haptics';
 import { CompartmentIconCircle } from '@/components/CompartmentIconCircle';
 import { COMPARTMENTS } from '@/data/compartments';
@@ -72,27 +72,28 @@ export function InventoryHeader({
 
           <CompartmentIconCircle
             compartment={compartment}
-            size={52}
+            size={44}
           />
 
-          <Text
-            style={[styles.title, typography.titleMd, { color: theme.ink }]}
-            numberOfLines={1}
-            testID="inventory-header-title"
-          >
-            {compartmentInfo.name}
-          </Text>
-        </View>
-
-        {/* Right group: Count chip ("6 items") and 40 pt + button */}
-        <View style={styles.rightGroup}>
-          <View style={styles.countChip} testID="inventory-count-chip">
-            <Package size={15} color={colors.ink.title} strokeWidth={2} />
-            <Text style={[styles.countText, typography.caption]}>
+          <View style={styles.titleGroup}>
+            <Text
+              style={[typography.titleMd, styles.title, { color: theme.ink }]}
+              numberOfLines={1}
+              testID="inventory-header-title"
+            >
+              {compartmentInfo.shortName}
+            </Text>
+            <Text
+              style={[typography.caption, { color: theme.ink }]}
+              testID="inventory-count-chip"
+            >
               {countLabel}
             </Text>
           </View>
+        </View>
 
+        {/* Right: 40 pt + button */}
+        <View style={styles.rightGroup}>
           <TouchableOpacity
             testID="inventory-header-add"
             onPress={handleAddPress}
@@ -147,25 +148,16 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   title: {
-    flexShrink: 1,
+    fontSize: 20,
+    lineHeight: 26,
+  },
+  titleGroup: {
+    flex: 1,
   },
   rightGroup: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
-  },
-  countChip: {
-    height: 32,
-    borderRadius: radius.full,
-    backgroundColor: '#E6E9DC',
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: 10,
-    gap: 5,
-  },
-  countText: {
-    color: colors.ink.title,
-    fontWeight: '600',
   },
   addButton: {
     width: 40,

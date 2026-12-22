@@ -34,7 +34,8 @@ import {
 } from 'date-fns';
 import { CalendarDays, ChevronLeft, ChevronRight, X } from 'lucide-react-native';
 import { colors, radius, spacing, typography } from '@/theme/tokens';
-import { formatDateDisplay, ISO_DATE_FORMAT } from '@/utils/date';
+import { formatDateDisplay, formatDateShort, ISO_DATE_FORMAT } from '@/utils/date';
+import { EXPIRY_HELPER } from '@/utils/reminderCopy';
 
 const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
 
@@ -48,6 +49,7 @@ export interface DateFieldProps {
   style?: StyleProp<ViewStyle>;
   testID?: string;
   suggestedDays?: number;
+  suggestionLabel?: string;
 }
 
 export function DateField({
@@ -55,11 +57,12 @@ export function DateField({
   onChange,
   label = 'Expiry date',
   error,
-  helperText = "We'll remind you before it expires.",
+  helperText = EXPIRY_HELPER,
   placeholder = 'DD / MM / YYYY',
   style,
   testID,
   suggestedDays,
+  suggestionLabel = 'typical',
 }: DateFieldProps) {
   const [showPicker, setShowPicker] = useState(false);
   const [iosTempDate, setIosTempDate] = useState<Date>(
@@ -164,6 +167,23 @@ export function DateField({
           {displayValue || placeholder}
         </Text>
       </Pressable>
+
+      {/* One-tap suggestion; the user still confirms, since the pack may differ */}
+      {suggestedDays && !value ? (
+        <Pressable
+          testID="date-suggestion"
+          onPress={() => handleQuickPreset(suggestedDays)}
+          accessibilityRole="button"
+          style={styles.suggestion}
+        >
+          <Text style={[typography.label, styles.suggestionText]}>
+            Use {formatDateShort(format(addDays(today, suggestedDays), ISO_DATE_FORMAT))}
+          </Text>
+          <Text style={[typography.caption, styles.suggestionText]}>
+            {suggestedDays} {suggestedDays === 1 ? 'day' : 'days'}, {suggestionLabel}
+          </Text>
+        </Pressable>
+      ) : null}
 
       {/* Helper text or Error message */}
       <Text
@@ -416,6 +436,24 @@ export function DateField({
 }
 
 const styles = StyleSheet.create({
+  suggestion: {
+    minHeight: 44,
+    marginTop: spacing.sm,
+    paddingHorizontal: spacing.lg,
+    borderRadius: radius.full,
+    borderWidth: 1.5,
+    borderColor: colors.field.border,
+    backgroundColor: colors.field.bg,
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    alignContent: 'center',
+    justifyContent: 'center',
+    columnGap: spacing.sm,
+  },
+  suggestionText: {
+    color: colors.ink.title,
+  },
   wrapper: {
     width: '100%',
   },

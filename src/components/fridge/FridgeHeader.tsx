@@ -11,7 +11,7 @@ import {
   View,
   ViewStyle,
 } from 'react-native';
-import { Package, Plus } from 'lucide-react-native';
+import { Package, Plus, Settings2 } from 'lucide-react-native';
 import { GrocifyWordmark } from '@/components/common/SproutLogo';
 import { usePressScale } from '@/hooks/usePressScale';
 import { colors, elevation, radius, spacing, typography } from '@/theme/tokens';
@@ -19,6 +19,7 @@ import { colors, elevation, radius, spacing, typography } from '@/theme/tokens';
 export interface FridgeHeaderProps {
   totalCount: number;
   onPressAdd: () => void;
+  onPressSettings?: () => void;
   onLongPressWordmark?: () => void;
   style?: StyleProp<ViewStyle>;
 }
@@ -26,6 +27,7 @@ export interface FridgeHeaderProps {
 export function FridgeHeader({
   totalCount,
   onPressAdd,
+  onPressSettings,
   onLongPressWordmark,
   style,
 }: FridgeHeaderProps) {
@@ -57,6 +59,19 @@ export function FridgeHeader({
           <Package size={16} color={colors.ink.title} strokeWidth={2.2} />
           <Text style={[styles.countText, typography.caption]}>{countLabel}</Text>
         </View>
+
+        {onPressSettings && (
+          <TouchableOpacity
+            onPress={onPressSettings}
+            accessibilityRole="button"
+            accessibilityLabel="Open settings"
+            testID="fridge-settings-button"
+            hitSlop={{ top: 8, bottom: 8, left: 4, right: 4 }}
+            style={styles.settingsButton}
+          >
+            <Settings2 size={20} color={colors.ink.title} strokeWidth={2} />
+          </TouchableOpacity>
+        )}
 
         {/* Add button */}
         <TouchableOpacity
@@ -103,6 +118,12 @@ const styles = StyleSheet.create({
     fontFamily: 'Figtree_600SemiBold',
     color: colors.ink.title,
     fontSize: 13,
+  },
+  settingsButton: {
+    width: 36,
+    height: 40,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   addButton: {
     width: 40,

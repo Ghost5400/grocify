@@ -1,7 +1,7 @@
 // src/data/catalog.ts
 // Fixed catalog of 28 items across the 3 compartments per Kickoff section 3 and TRD section 5.
 
-import { CatalogEntry } from '../domain/types';
+import { CatalogEntry, CompartmentId } from '../domain/types';
 
 export const CATALOG: CatalogEntry[] = [
   // Freezer (8 items)
@@ -38,3 +38,32 @@ export const CATALOG: CatalogEntry[] = [
   { id: 'cauliflower', name: 'Cauliflower', compartment: 'veggies', imageKey: 'cauliflower', defaultShelfLifeDays: 7 },
   { id: 'green-chilli', name: 'Green Chilli', compartment: 'veggies', imageKey: 'green-chilli', defaultShelfLifeDays: 10 },
 ];
+
+export const MAX_CUSTOM_NAME_LENGTH = 30;
+
+/**
+ * Finds catalog items by name. Without a query, lists one compartment. With one,
+ * searches everything unless the compartment is locked.
+ */
+export function searchCatalog(
+  query: string,
+  compartment: CompartmentId,
+  lockCompartment = false
+): CatalogEntry[] {
+  const text = query.trim().toLowerCase();
+  return CATALOG.filter((entry) => {
+    const inCompartment = entry.compartment === compartment;
+    if (!text) return inCompartment;
+    return (inCompartment || !lockCompartment) && entry.name.toLowerCase().includes(text);
+  });
+}
+
+/** Tidies typed text into a custom item name; empty when there is nothing usable. */
+export function toCustomName(text: string): string {
+  const name = text.trim().replace(/\s+/g, ' ').slice(0, MAX_CUSTOM_NAME_LENGTH);
+  return name.charAt(0).toUpperCase() + name.slice(1);
+}
+
+export function createCustomEntry(name: string, compartment: CompartmentId): CatalogEntry {
+  return { id: '', name, compartment, imageKey: 'custom' };
+}

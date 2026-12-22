@@ -16,12 +16,16 @@ import { formatDateLong, ISO_DATE_FORMAT } from '@/utils/date';
 const mockPush = jest.fn();
 const mockBack = jest.fn();
 const mockReplace = jest.fn();
+const mockDismissTo = jest.fn();
 
 jest.mock('expo-router', () => ({
+  useFocusEffect: (effect: () => void) => jest.requireActual('react').useEffect(effect, [effect]),
   useRouter: () => ({
     push: mockPush,
     back: mockBack,
+    canGoBack: () => true,
     replace: mockReplace,
+    dismissTo: mockDismissTo,
   }),
   useLocalSearchParams: () => ({}),
 }));
@@ -49,7 +53,7 @@ describe('Add Flow Integration Test', () => {
     const tomatoTile = await screen.findByTestId('picker-tile-tomato');
     expect(tomatoTile).toBeTruthy();
 
-    fireEvent.press(tomatoTile);
+    await fireEvent.press(tomatoTile);
 
     await waitFor(() => {
       expect(useDraftStore.getState().catalogEntry?.name).toBe('Tomato');
@@ -58,7 +62,7 @@ describe('Add Flow Integration Test', () => {
       expect(mockPush).toHaveBeenCalledWith('/add/details');
     });
 
-    unmountPicker();
+    await unmountPicker();
 
     // ----------------------------------------------------
     // Step 2: Add Details Screen
@@ -70,11 +74,11 @@ describe('Add Flow Integration Test', () => {
 
     // Increment quantity to 3 via the stepper button (two presses: 1 -> 2 -> 3)
     const plusBtn = screen.getByTestId('stepper-increment');
-    fireEvent.press(plusBtn);
+    await fireEvent.press(plusBtn);
     await waitFor(() => {
       expect(useDraftStore.getState().quantity).toBe(2);
     });
-    fireEvent.press(plusBtn);
+    await fireEvent.press(plusBtn);
     await waitFor(() => {
       expect(useDraftStore.getState().quantity).toBe(3);
     });
@@ -93,10 +97,10 @@ describe('Add Flow Integration Test', () => {
       expect(screen.getByTestId('details-continue-btn').props.accessibilityState?.disabled).toBe(false);
     });
 
-    fireEvent.press(screen.getByTestId('details-continue-btn'));
+    await fireEvent.press(screen.getByTestId('details-continue-btn'));
     expect(mockPush).toHaveBeenCalledWith('/add/review');
 
-    unmountDetails();
+    await unmountDetails();
 
     // ----------------------------------------------------
     // Step 3: Confirmation / Review Screen
@@ -111,19 +115,19 @@ describe('Add Flow Integration Test', () => {
 
     // Change reminder to 1 week (7 days)
     const oneWeekChip = screen.getByTestId('reminder-chip-7');
-    fireEvent.press(oneWeekChip);
+    await fireEvent.press(oneWeekChip);
     await waitFor(() => {
       expect(useDraftStore.getState().reminderDays).toBe(7);
     });
 
     // Tap "Add to fridge"
     const saveButton = screen.getByTestId('review-save-btn');
-    fireEvent.press(saveButton);
+    await fireEvent.press(saveButton);
 
     // Permission sheet appears on first item save per UIUX 9.4
     const allowBtn = await screen.findByTestId('permission-sheet-allow-btn');
     expect(allowBtn).toBeTruthy();
-    fireEvent.press(allowBtn);
+    await fireEvent.press(allowBtn);
 
     // ----------------------------------------------------
     // Step 4: Verification of Store State & Navigation
@@ -148,13 +152,13 @@ describe('Add Flow Integration Test', () => {
       expect(useDraftStore.getState().catalogEntry).toBeNull();
 
       // Route replaces back to /fridge with justAdded param
-      expect(mockReplace).toHaveBeenCalledWith({
+      expect(mockDismissTo).toHaveBeenCalledWith({
         pathname: '/fridge',
         params: { justAdded: 'veggies' },
       });
     });
 
-    unmountReview();
+    await unmountReview();
   });
 });
 

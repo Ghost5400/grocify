@@ -39,6 +39,8 @@ jest.mock('react-native-reanimated', () => {
       linear: () => 0,
     },
     useReducedMotion: () => false,
+    interpolate: (value, input, output) => (value >= input[input.length - 1] ? output[output.length - 1] : output[0]),
+    Extrapolation: { CLAMP: 'clamp' },
     FadeIn: createAnimBuilder(),
     FadeInDown: createAnimBuilder(),
     FadeInUp: createAnimBuilder(),

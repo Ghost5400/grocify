@@ -12,6 +12,7 @@ import {
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 import { GrocifyWordmark } from '@/components/common/SproutLogo';
 import { WelcomeCta } from '@/components/WelcomeCta';
+import { useSvgId } from '@/hooks/useSvgId';
 import { colors, elevation, radius, spacing, typography } from '@/theme/tokens';
 
 export interface WelcomeFridgeProps {
@@ -25,6 +26,9 @@ export function WelcomeFridge({
   style,
   testID,
 }: WelcomeFridgeProps) {
+  const freezerGradId = useSvgId('freezerGrad');
+  const mainDoorGradId = useSvgId('mainDoorGrad');
+
   return (
     <View style={[styles.rootContainer, style]} testID={testID}>
       {/* Outer Fridge Container with shadow */}
@@ -34,13 +38,13 @@ export function WelcomeFridge({
           {/* Background vertical gradient */}
           <Svg style={StyleSheet.absoluteFill} width="100%" height="100%">
             <Defs>
-              <LinearGradient id="freezerGrad" x1="0" y1="0" x2="0" y2="1">
+              <LinearGradient id={freezerGradId} x1="0" y1="0" x2="0" y2="1">
                 <Stop offset="0" stopColor={colors.fridgeBlue.top} />
                 <Stop offset="0.5" stopColor={colors.fridgeBlue.mid} />
                 <Stop offset="1" stopColor={colors.fridgeBlue.bottom} />
               </LinearGradient>
             </Defs>
-            <Rect width="100%" height="100%" fill="url(#freezerGrad)" />
+            <Rect width="100%" height="100%" fill={`url(#${freezerGradId})`} />
           </Svg>
 
           {/* Vertical sheen band on the right third (white at 12%) */}
@@ -63,13 +67,13 @@ export function WelcomeFridge({
           {/* Background vertical gradient */}
           <Svg style={StyleSheet.absoluteFill} width="100%" height="100%">
             <Defs>
-              <LinearGradient id="mainDoorGrad" x1="0" y1="0" x2="0" y2="1">
+              <LinearGradient id={mainDoorGradId} x1="0" y1="0" x2="0" y2="1">
                 <Stop offset="0" stopColor={colors.fridgeBlue.top} />
                 <Stop offset="0.55" stopColor={colors.fridgeBlue.mid} />
                 <Stop offset="1" stopColor={colors.fridgeBlue.bottom} />
               </LinearGradient>
             </Defs>
-            <Rect width="100%" height="100%" fill="url(#mainDoorGrad)" />
+            <Rect width="100%" height="100%" fill={`url(#${mainDoorGradId})`} />
           </Svg>
 
           {/* Vertical sheen band on right third */}

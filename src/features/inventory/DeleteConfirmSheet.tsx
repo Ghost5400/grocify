@@ -12,10 +12,13 @@ import {
 } from 'react-native';
 import { Trash2 } from 'lucide-react-native';
 import * as Haptics from 'expo-haptics';
+import { useIsWide } from '@/hooks/useIsWide';
+import { getStatus } from '@/domain/status';
 import { Item } from '@/domain/types';
 import {
   colors,
   elevation,
+  layout,
   radius,
   spacing,
   typography,
@@ -34,6 +37,7 @@ export function DeleteConfirmSheet({
   onConfirm,
   onCancel,
 }: DeleteConfirmSheetProps) {
+  const isWide = useIsWide();
   if (!item) return null;
 
   const handleConfirm = () => {
@@ -61,13 +65,13 @@ export function DeleteConfirmSheet({
       accessibilityRole="alert"
     >
       <Pressable
-        style={styles.backdrop}
+        style={[styles.backdrop, isWide && styles.backdropWide]}
         onPress={onCancel}
         testID="delete-sheet-backdrop"
       >
-        <Pressable style={[styles.sheet, elevation.elev2]} onPress={(e) => e.stopPropagation()}>
+        <Pressable style={[styles.sheet, elevation.elev2, isWide && styles.dialog]} onPress={(e) => e.stopPropagation()}>
           {/* Top handle pill */}
-          <View style={styles.handle} />
+          {!isWide && <View style={styles.handle} />}
 
           {/* Warning Icon Circle */}
           <View style={styles.iconCircle}>
@@ -84,7 +88,9 @@ export function DeleteConfirmSheet({
 
           {/* Description */}
           <Text style={[styles.body, typography.body]}>
-            This item will be removed from your fridge.
+            {getStatus(item) === 'expired'
+              ? "It's past its date, so this month's tally will count it as wasted."
+              : 'This item will be removed from your fridge.'}
           </Text>
 
           {/* Actions */}
@@ -123,6 +129,9 @@ const styles = StyleSheet.create({
     justifyContent: 'flex-end',
   },
   sheet: {
+    width: '100%',
+    maxWidth: layout.maxContentWidth,
+    alignSelf: 'center',
     backgroundColor: '#FAF7F2',
     borderTopLeftRadius: 28,
     borderTopRightRadius: 28,
@@ -130,6 +139,15 @@ const styles = StyleSheet.create({
     paddingTop: spacing.md,
     paddingBottom: spacing.huge,
     alignItems: 'center',
+  },
+  backdropWide: {
+    justifyContent: 'center',
+  },
+  dialog: {
+    maxWidth: 400,
+    borderRadius: radius.xl,
+    paddingTop: spacing.xxxl,
+    paddingBottom: spacing.xl,
   },
   handle: {
     width: 40,

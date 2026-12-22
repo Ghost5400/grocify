@@ -3,6 +3,7 @@ import React from 'react';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import ItemPickerScreen from '../../../app/add/pick';
 import { useDraftStore } from '@/store/draftStore';
+import { useFridgeStore } from '@/store/fridgeStore';
 
 // Allow extra time for FlatList re-renders on state changes
 jest.setTimeout(15000);
@@ -16,6 +17,7 @@ jest.mock('expo-router', () => ({
   useRouter: () => ({
     push: mockPush,
     back: mockBack,
+    canGoBack: () => true,
     replace: jest.fn(),
   }),
   useLocalSearchParams: () => mockSearchParams,
@@ -26,6 +28,7 @@ describe('ItemPickerScreen', () => {
     jest.clearAllMocks();
     mockSearchParams = {};
     useDraftStore.getState().resetDraft();
+    useFridgeStore.getState().resetAllForDev();
   });
 
   afterEach(() => {
@@ -113,5 +116,41 @@ describe('ItemPickerScreen', () => {
     expect(screen.queryByTestId('chip-freezer')).toBeNull();
     expect(screen.getByTestId('picker-tile-ice-cream')).toBeTruthy();
   });
-});
 
+  it('searches every compartment unless one is locked', async () => {
+    await render(<ItemPickerScreen />);
+    fireEvent.changeText(screen.getByTestId('picker-search-input'), 'milk');
+    fireEvent.press(await screen.findByTestId('picker-tile-milk'));
+    await waitFor(() => expect(useDraftStore.getState().compartment).toBe('packed'));
+  });
+
+  it('adds a custom item from an unmatched search, using the default reminder', async () => {
+    useFridgeStore.getState().setDefaultReminderDays(3);
+    mockSearchParams = { compartment: 'packed' };
+    await render(<ItemPickerScreen />);
+    fireEvent.changeText(screen.getByTestId('picker-search-input'), '  paneer   tikka ');
+    fireEvent.press(await screen.findByTestId('picker-add-custom'));
+    await waitFor(() => {
+      const draft = useDraftStore.getState();
+      expect(draft.catalogEntry).toMatchObject({ id: '', name: 'Paneer tikka' });
+      expect(draft.compartment).toBe('packed');
+      expect(draft.reminderDays).toBe(3);
+      expect(mockPush).toHaveBeenCalledWith('/add/details');
+    });
+  });
+
+  it('marks foods already in the fridge', async () => {
+    await useFridgeStore.getState().addItem({
+      catalogId: 'tomato',
+      name: 'Tomato',
+      compartment: 'veggies',
+      imageKey: 'tomato',
+      quantity: 4,
+      expiryDate: '2099-01-01',
+      reminderDays: 2,
+    });
+    await render(<ItemPickerScreen />);
+    expect(await screen.findByTestId('picker-stock-tomato')).toHaveTextContent('Have 4');
+    expect(screen.queryByTestId('picker-stock-carrot')).toBeNull();
+  });
+});

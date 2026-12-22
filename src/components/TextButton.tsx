@@ -8,6 +8,7 @@ import {
   TextStyle,
   ViewStyle,
 } from 'react-native';
+import { playSound } from '@/effects/sound';
 import { colors, typography } from '@/theme/tokens';
 
 export interface TextButtonProps {
@@ -30,7 +31,10 @@ export function TextButton({
   return (
     <Pressable
       testID={testID}
-      onPress={onPress}
+      onPress={() => {
+        playSound('tap');
+        onPress();
+      }}
       hitSlop={{ top: 12, bottom: 12, left: 16, right: 16 }}
       accessibilityRole="button"
       accessibilityLabel={label}

@@ -16,6 +16,8 @@ import {
   Figtree_700Bold,
   Figtree_800ExtraBold,
 } from '@expo-google-fonts/figtree';
+import { setMuted } from '@/effects/sound';
+import { StageLayer } from '@/effects/StageLayer';
 import { useIsWide } from '@/hooks/useIsWide';
 import { useFridgeStore } from '@/store/fridgeStore';
 import { colors, layout } from '@/theme/tokens';
@@ -45,6 +47,7 @@ function AppShell() {
   const pathname = usePathname();
   const hydrated = useFridgeStore((state) => state.hydrated);
   const hasSeenWelcome = useFridgeStore((state) => state.settings.hasSeenWelcome);
+  const soundOff = useFridgeStore((state) => Boolean(state.settings.soundOff));
   const reconcileNotifications = useFridgeStore((state) => state.reconcileNotifications);
 
   const [fontsLoaded] = useFonts({
@@ -56,6 +59,8 @@ function AppShell() {
   });
 
   const isReady = fontsLoaded && hydrated;
+
+  useEffect(() => setMuted(soundOff), [soundOff]);
 
   // On Web, automatically blur focused descendants when routes change or when ancestors receive aria-hidden="true"
   useEffect(() => {
@@ -141,11 +146,12 @@ function AppShell() {
 
     const firstSegment = (segments as string[])[0];
     const inWelcome = !firstSegment || firstSegment === 'index';
-    if (hasSeenWelcome && inWelcome) {
+    // On laptops the open fridge lives on the welcome route, so nothing reloads
+    if (hasSeenWelcome && inWelcome && !isWide) {
       // User has already seen welcome screen, direct to fridge
       router.replace('/fridge');
     }
-  }, [isReady, hasSeenWelcome, segments, router]);
+  }, [isReady, hasSeenWelcome, isWide, segments, router]);
 
   // On laptops adding and browsing happen inside the open fridge
   const section = (segments as string[])[0];
@@ -164,7 +170,7 @@ function AppShell() {
       <View style={[styles.column, isWide && styles.columnWide]}>
         <Stack
           screenOptions={{
-              headerShown: false,
+            headerShown: false,
             contentStyle: { backgroundColor: colors.canvas },
             animation: 'fade',
             animationDuration: 280,
@@ -194,6 +200,7 @@ function AppShell() {
           />
         </Stack>
       </View>
+      <StageLayer />
     </GestureHandlerRootView>
   );
 }

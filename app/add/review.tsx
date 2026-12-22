@@ -24,6 +24,7 @@ import { COMPARTMENTS } from '@/data/compartments';
 import { NotificationPermissionSheet } from '@/features/add-item/NotificationPermissionSheet';
 import { ReminderChipGroup } from '@/features/add-item/ReminderChipGroup';
 import { notificationsService } from '@/services/notifications';
+import { playSound } from '@/effects/sound';
 import { useGoBack } from '@/hooks/useGoBack';
 import { useDraftStore } from '@/store/draftStore';
 import { useFridgeStore } from '@/store/fridgeStore';
@@ -80,6 +81,8 @@ export default function ReviewScreen() {
   const handleBack = useGoBack();
 
   const executeSave = async () => {
+    playSound('save');
+
     // 1. Persist to fridge store
     await addItem({
       catalogId: catalogEntry?.id || null,
@@ -175,6 +178,9 @@ export default function ReviewScreen() {
                 catalogId={catalogEntry?.id}
                 height={190}
                 imageSize={130}
+                quantity={quantity}
+                expiryDate={expiryDate}
+                reminderDays={reminderDays}
               />
             </Animated.View>
 

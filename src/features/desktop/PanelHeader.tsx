@@ -2,23 +2,36 @@
 import React from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { X } from 'lucide-react-native';
+import { BrushUnderline } from '@/effects/Brush';
+import { playSound } from '@/effects/sound';
 import { colors, radius, spacing, typography } from '@/theme/tokens';
 import { webState } from './webState';
 
 export interface PanelHeaderProps {
   title: string;
+  brushColor?: string;
   onClose: () => void;
 }
 
-export function PanelHeader({ title, onClose }: PanelHeaderProps) {
+export function PanelHeader({
+  title,
+  brushColor = colors.brand.forest,
+  onClose,
+}: PanelHeaderProps) {
   return (
     <View style={styles.header}>
-      <Text style={[typography.titleMd, styles.title]} accessibilityRole="header">
-        {title}
-      </Text>
+      <View style={styles.heading}>
+        <Text style={[typography.titleMd, styles.title]} accessibilityRole="header">
+          {title}
+        </Text>
+        <BrushUnderline key={title} color={brushColor} width={110} delay={320} />
+      </View>
       <Pressable
         testID="panel-close"
-        onPress={onClose}
+        onPress={() => {
+          playSound('tap');
+          onClose();
+        }}
         accessibilityRole="button"
         accessibilityLabel="Close"
         style={webState(({ hovered, focused }) => [
@@ -38,6 +51,9 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: spacing.md,
+  },
+  heading: {
+    flexShrink: 1,
   },
   title: {
     flexShrink: 1,

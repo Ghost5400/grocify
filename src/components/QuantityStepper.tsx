@@ -16,6 +16,7 @@ import Animated, {
 } from 'react-native-reanimated';
 import * as Haptics from 'expo-haptics';
 import { Minus, Plus } from 'lucide-react-native';
+import { playSound } from '@/effects/sound';
 import { colors, radius, spacing, typography } from '@/theme/tokens';
 
 export interface QuantityStepperProps {
@@ -74,6 +75,7 @@ export function QuantityStepper({
   const handleDecrement = () => {
     if (!isMin) {
       triggerHaptic();
+      playSound('tick', value - 2);
       onChange(Math.max(min, value - 1));
     }
   };
@@ -81,6 +83,7 @@ export function QuantityStepper({
   const handleIncrement = () => {
     if (!isMax) {
       triggerHaptic();
+      playSound('tick', value);
       onChange(Math.min(max, value + 1));
     }
   };

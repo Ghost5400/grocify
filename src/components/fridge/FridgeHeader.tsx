@@ -13,6 +13,7 @@ import {
 } from 'react-native';
 import { Package, Plus, Settings2 } from 'lucide-react-native';
 import { GrocifyWordmark } from '@/components/common/SproutLogo';
+import { playSound } from '@/effects/sound';
 import { usePressScale } from '@/hooks/usePressScale';
 import { colors, elevation, radius, spacing, typography } from '@/theme/tokens';
 
@@ -62,7 +63,10 @@ export function FridgeHeader({
 
         {onPressSettings && (
           <TouchableOpacity
-            onPress={onPressSettings}
+            onPress={() => {
+              playSound('tap');
+              onPressSettings();
+            }}
             accessibilityRole="button"
             accessibilityLabel="Open settings"
             testID="fridge-settings-button"
@@ -75,7 +79,10 @@ export function FridgeHeader({
 
         {/* Add button */}
         <TouchableOpacity
-          onPress={onPressAdd}
+          onPress={() => {
+            playSound('tap');
+            onPressAdd();
+          }}
           onPressIn={onAddPressIn}
           onPressOut={onAddPressOut}
           activeOpacity={0.85}

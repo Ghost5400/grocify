@@ -51,9 +51,9 @@ describe('DesktopFridge', () => {
   it('marks an item as used up from the door, with undo', async () => {
     await render(<DesktopFridge />);
     await press('overview-action-milk');
-    expect(store().items.map((i) => i.id)).not.toContain('milk');
-    await press('desktop-undo');
-    expect(store().items.map((i) => i.id)).toContain('milk');
+    await waitFor(() => expect(store().items.map((i) => i.id)).not.toContain('milk'), { timeout: 3000 });
+    fireEvent.press(await screen.findByTestId('desktop-undo'));
+    await waitFor(() => expect(store().items.map((i) => i.id)).toContain('milk'));
     expect(store().history).toHaveLength(0);
   });
 
@@ -62,7 +62,7 @@ describe('DesktopFridge', () => {
     await press('overview-action-curd');
     expect(store().items).toHaveLength(3);
     await press('delete-sheet-confirm-btn');
-    expect(store().items).toHaveLength(2);
+    await waitFor(() => expect(store().items).toHaveLength(2), { timeout: 3000 });
     expect(store().history[0]?.outcome).toBe('wasted');
   });
 

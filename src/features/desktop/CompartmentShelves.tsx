@@ -3,15 +3,20 @@
 // shelf-edge tag; when a shelf is full the compartment simply gains another one.
 
 import React from 'react';
-import { Pressable, StyleSheet, Text, View, ViewStyle } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
+import Animated, { LinearTransition, useReducedMotion } from 'react-native-reanimated';
 import { AlertCircle, CheckCircle, Clock, Plus } from 'lucide-react-native';
 import { CompartmentIconCircle } from '@/components/CompartmentIconCircle';
 import { COMPARTMENTS } from '@/data/compartments';
 import { getShortStatusLabel, getStatus, getStatusLabel } from '@/domain/status';
 import { CompartmentId, Item, ItemStatus } from '@/domain/types';
+import { LivingFood } from '@/effects/LivingFood';
+import { flicker } from '@/effects/motions';
+import { playSound } from '@/effects/sound';
 import { colors, compartmentTheme, radius, spacing, typography } from '@/theme/tokens';
 import { Food } from './Food';
 import { gradient } from './gradient';
+import { Snow } from '@/effects/Weather';
 import { webState } from './webState';
 
 const SLOT_WIDTH = 112;
@@ -35,11 +40,7 @@ function getShelfWidth(compartmentWidth: number): number {
   return compartmentWidth - LABEL_WIDTH - COMPARTMENT_PADDING * 2;
 }
 
-// Web-only properties, so React Native's style types do not list them
-const LIFT_TRANSITION = {
-  transitionProperty: 'transform',
-  transitionDuration: '160ms',
-} as ViewStyle;
+const DROP_STAGGER_MS = 55;
 
 const STATUS_ICON: Record<ItemStatus, typeof Clock> = {
   fresh: CheckCircle,
@@ -55,6 +56,10 @@ export interface CompartmentShelvesProps {
   selectedId: string | null;
   /** Items outside the search are dimmed in place, so the fridge never reshuffles. */
   isMatch: (item: Item) => boolean;
+  /** Matches dance while a search is running. */
+  isSearching: boolean;
+  /** When the light comes on and the food drops in. */
+  entranceDelay: number;
   onSelect: (item: Item) => void;
   onAdd: () => void;
 }
@@ -66,10 +71,13 @@ export function CompartmentShelves({
   foodSize,
   selectedId,
   isMatch,
+  isSearching,
+  entranceDelay,
   onSelect,
   onAdd,
 }: CompartmentShelvesProps) {
   const theme = compartmentTheme[compartment];
+  const reduceMotion = useReducedMotion();
   const { shortName } = COMPARTMENTS[compartment];
   const shelves: Item[][] = [];
   for (let i = 0; i < items.length; i += itemsPerShelf) {
@@ -87,7 +95,11 @@ export function CompartmentShelves({
         ),
       ]}
     >
-      <View style={styles.light} pointerEvents="none" />
+      {compartment === 'freezer' && <Snow />}
+      <Animated.View
+        style={[styles.light, !reduceMotion && flicker(entranceDelay)]}
+        pointerEvents="none"
+      />
 
       <View style={styles.label}>
         <CompartmentIconCircle compartment={compartment} size={44} />
@@ -126,9 +138,9 @@ export function CompartmentShelves({
             </Text>
           </Shelf>
         ) : (
-          shelves.map((shelf) => (
-            <Shelf key={shelf[0]?.id} foodSize={foodSize}>
-              {shelf.map((item) => (
+          shelves.map((shelf, row) => (
+            <Shelf key={row} foodSize={foodSize}>
+              {shelf.map((item, column) => (
                 <ShelfItem
                   key={item.id}
                   item={item}
@@ -136,7 +148,13 @@ export function CompartmentShelves({
                   foodSize={foodSize}
                   isSelected={item.id === selectedId}
                   isDimmed={!isMatch(item)}
-                  onPress={() => onSelect(item)}
+                  isDancing={isSearching && isMatch(item)}
+                  index={column}
+                  dropDelay={entranceDelay + (row * itemsPerShelf + column) * DROP_STAGGER_MS}
+                  onPress={() => {
+                    playSound('note', column);
+                    onSelect(item);
+                  }}
                 />
               ))}
             </Shelf>
@@ -162,58 +180,84 @@ interface ShelfItemProps {
   foodSize: number;
   isSelected: boolean;
   isDimmed: boolean;
+  isDancing: boolean;
+  index: number;
+  dropDelay: number;
   onPress: () => void;
 }
 
-function ShelfItem({ item, width, foodSize, isSelected, isDimmed, onPress }: ShelfItemProps) {
+function ShelfItem({
+  item,
+  width,
+  foodSize,
+  isSelected,
+  isDimmed,
+  isDancing,
+  index,
+  dropDelay,
+  onPress,
+}: ShelfItemProps) {
+  const reduceMotion = useReducedMotion();
   const status = getStatus(item);
   const tone = colors.status[status];
   const Icon = STATUS_ICON[status];
 
   return (
-    <Pressable
-      testID={`shelf-tag-${item.id}`}
-      onPress={onPress}
-      accessibilityRole="button"
-      accessibilityLabel={`${item.name}, quantity ${item.quantity}, ${getStatusLabel(item.expiryDate)}`}
-      accessibilityState={{ selected: isSelected }}
-      style={webState(({ focused }) => [
-        styles.slot,
-        { width },
-        isDimmed && styles.dimmed,
-        focused && styles.focused,
-      ])}
+    <Animated.View
+      layout={reduceMotion ? undefined : LinearTransition.duration(320)}
+      style={[styles.slotFrame, { width }]}
     >
-      {webChildren(({ hovered }) => (
-        <>
-          <View style={[LIFT_TRANSITION, (hovered || isSelected) && styles.foodLifted]}>
-            <Food item={item} size={foodSize} />
-          </View>
-          <View
-            style={[
-              styles.tag,
-              status !== 'fresh' && { backgroundColor: tone.bg },
-              isSelected && styles.tagSelected,
-            ]}
-          >
-            <View style={styles.tagRow}>
-              <Text style={[typography.label, styles.tagName]} numberOfLines={1}>
-                {item.name}
-              </Text>
-              {item.quantity > 1 && (
-                <Text style={[typography.caption, styles.tagQuantity]}>×{item.quantity}</Text>
-              )}
+      <Pressable
+        testID={`shelf-tag-${item.id}`}
+        onPress={onPress}
+        accessibilityRole="button"
+        accessibilityLabel={`${item.name}, quantity ${item.quantity}, ${getStatusLabel(item.expiryDate)}`}
+        accessibilityState={{ selected: isSelected }}
+        style={webState(({ focused }) => [
+          styles.slot,
+          isDimmed && styles.dimmed,
+          focused && styles.focused,
+        ])}
+      >
+        {webChildren(({ hovered }) => (
+          <>
+            <LivingFood
+              item={item}
+              size={foodSize}
+              index={index}
+              dropDelay={dropDelay}
+              isAwake={hovered || isSelected}
+              isDancing={isDancing || Boolean(hovered)}
+              isPlaced
+            >
+              <Food item={item} size={foodSize} />
+            </LivingFood>
+            <View
+              style={[
+                styles.tag,
+                status !== 'fresh' && { backgroundColor: tone.bg },
+                isSelected && styles.tagSelected,
+              ]}
+            >
+              <View style={styles.tagRow}>
+                <Text style={[typography.label, styles.tagName]} numberOfLines={1}>
+                  {item.name}
+                </Text>
+                {item.quantity > 1 && (
+                  <Text style={[typography.caption, styles.tagQuantity]}>×{item.quantity}</Text>
+                )}
+              </View>
+              <View style={styles.tagStatus}>
+                <Icon size={13} color={tone.fg} strokeWidth={2.4} />
+                <Text style={[typography.caption, { color: tone.fg }]} numberOfLines={1}>
+                  {getShortStatusLabel(item.expiryDate)}
+                </Text>
+              </View>
             </View>
-            <View style={styles.tagStatus}>
-              <Icon size={13} color={tone.fg} strokeWidth={2.4} />
-              <Text style={[typography.caption, { color: tone.fg }]} numberOfLines={1}>
-                {getShortStatusLabel(item.expiryDate)}
-              </Text>
-            </View>
-          </View>
-        </>
-      ))}
-    </Pressable>
+          </>
+        ))}
+      </Pressable>
+    </Animated.View>
   );
 }
 
@@ -292,17 +336,16 @@ const styles = StyleSheet.create({
     marginLeft: spacing.md,
     marginBottom: 56,
   },
-  slot: {
+  slotFrame: {
     maxWidth: MAX_SLOT_WIDTH,
+  },
+  slot: {
     alignItems: 'center',
     paddingTop: 12,
     borderRadius: radius.sm,
   },
   dimmed: {
     opacity: 0.22,
-  },
-  foodLifted: {
-    transform: [{ translateY: -7 }],
   },
   tag: {
     alignSelf: 'stretch',

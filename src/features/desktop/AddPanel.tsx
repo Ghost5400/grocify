@@ -1,8 +1,9 @@
 // src/features/desktop/AddPanel.tsx
 // Adding without leaving the fridge: pick a food, set the date, done.
 
-import React, { useMemo, useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import Animated, { FadeInDown, useReducedMotion } from 'react-native-reanimated';
 import { Search } from 'lucide-react-native';
 import { ItemImage } from '@/components/ItemImage';
 import { PrimaryButton } from '@/components/PrimaryButton';
@@ -10,7 +11,10 @@ import { TextButton } from '@/components/TextButton';
 import { createCustomEntry, searchCatalog, toCustomName } from '@/data/catalog';
 import { COMPARTMENTS } from '@/data/compartments';
 import { foodKey, getStock, suggestShelfLife } from '@/domain/insights';
-import { CatalogEntry, CompartmentId, Item } from '@/domain/types';
+import { CatalogEntry, CompartmentId } from '@/domain/types';
+import { FLOAT } from '@/effects/motions';
+import { playSound } from '@/effects/sound';
+import { deliver, measure } from '@/effects/stage';
 import { CompartmentChipSelector } from '@/features/add-item/CompartmentChipSelector';
 import { useFridgeStore } from '@/store/fridgeStore';
 import { colors, compartmentTheme, radius, spacing, typography } from '@/theme/tokens';
@@ -22,7 +26,7 @@ import { NO_OUTLINE, webState } from './webState';
 export interface AddPanelProps {
   initialCompartment: CompartmentId;
   onClose: () => void;
-  onAdded: (item: Item) => void;
+  onAdded: () => void;
 }
 
 export function AddPanel({ initialCompartment, onClose, onAdded }: AddPanelProps) {
@@ -43,6 +47,7 @@ interface PickerProps {
 }
 
 function Picker({ initialCompartment, onPick, onClose }: PickerProps) {
+  const reduceMotion = useReducedMotion();
   const [compartment, setCompartment] = useState(initialCompartment);
   const [query, setQuery] = useState('');
   const [focused, setFocused] = useState(false);
@@ -62,7 +67,11 @@ function Picker({ initialCompartment, onPick, onClose }: PickerProps) {
   return (
     <View style={styles.panel}>
       <View style={styles.pickerTop}>
-        <PanelHeader title="Add item" onClose={onClose} />
+        <PanelHeader
+          title="Add item"
+          brushColor={compartmentTheme[compartment].accent}
+          onClose={onClose}
+        />
         <View style={[styles.search, focused && styles.searchFocused]}>
           <Search size={20} color={colors.ink.label} strokeWidth={2} />
           <TextInput
@@ -84,36 +93,60 @@ function Picker({ initialCompartment, onPick, onClose }: PickerProps) {
       </View>
 
       <ScrollView contentContainerStyle={styles.grid} keyboardShouldPersistTaps="handled">
-        {results.map((entry) => {
+        {results.map((entry, index) => {
           const have = stock.get(foodKey({ catalogId: entry.id, name: entry.name }));
           return (
-            <Pressable
+            <Animated.View
               key={entry.id}
-              testID={`add-panel-${entry.id}`}
-              onPress={() => onPick(entry)}
-              accessibilityRole="button"
-              accessibilityLabel={
-                have ? `Add ${entry.name}, you have ${have.quantity}` : `Add ${entry.name}`
+              entering={
+                reduceMotion
+                  ? undefined
+                  : FadeInDown.delay(120 + index * 35)
+                      .springify()
+                      .damping(13)
               }
-              style={webState(({ hovered, focused }) => [
-                styles.tile,
-                { backgroundColor: compartmentTheme[entry.compartment].tint },
-                (hovered || focused) && styles.tileActive,
-              ])}
+              style={styles.tileSlot}
             >
-              <ItemImage
-                name={entry.name}
-                compartment={entry.compartment}
-                catalogId={entry.id}
-                size={52}
-              />
-              <Text style={[typography.label, styles.tileName]} numberOfLines={2}>
-                {entry.name}
-              </Text>
-              {have && (
-                <Text style={[typography.caption, styles.tileStock]}>Have {have.quantity}</Text>
-              )}
-            </Pressable>
+              <Pressable
+                testID={`add-panel-${entry.id}`}
+                onPress={() => {
+                  playSound('note', index);
+                  onPick(entry);
+                }}
+                accessibilityRole="button"
+                accessibilityLabel={
+                  have ? `Add ${entry.name}, you have ${have.quantity}` : `Add ${entry.name}`
+                }
+                style={webState(({ hovered, focused }) => [
+                  styles.tile,
+                  { backgroundColor: compartmentTheme[entry.compartment].tint },
+                  (hovered || focused) && styles.tileActive,
+                ])}
+              >
+                {
+                  (({ hovered }: { hovered?: boolean }) => (
+                    <>
+                      <Animated.View style={hovered && !reduceMotion && FLOAT}>
+                        <ItemImage
+                          name={entry.name}
+                          compartment={entry.compartment}
+                          catalogId={entry.id}
+                          size={52}
+                        />
+                      </Animated.View>
+                      <Text style={[typography.label, styles.tileName]} numberOfLines={2}>
+                        {entry.name}
+                      </Text>
+                      {have && (
+                        <Text style={[typography.caption, styles.tileStock]}>
+                          Have {have.quantity}
+                        </Text>
+                      )}
+                    </>
+                  )) as (state: { pressed: boolean }) => React.ReactNode
+                }
+              </Pressable>
+            </Animated.View>
           );
         })}
         {customName && !isKnown ? (
@@ -140,10 +173,11 @@ interface AddDetailsProps {
   entry: CatalogEntry;
   onBack: () => void;
   onClose: () => void;
-  onAdded: (item: Item) => void;
+  onAdded: () => void;
 }
 
 function AddDetails({ entry, onBack, onClose, onAdded }: AddDetailsProps) {
+  const reduceMotion = useReducedMotion();
   const items = useFridgeStore((state) => state.items);
   const learned = useFridgeStore((state) => state.learnedShelfLife);
   const defaultReminderDays = useFridgeStore((state) => state.settings.defaultReminderDays);
@@ -157,27 +191,44 @@ function AddDetails({ entry, onBack, onClose, onAdded }: AddDetailsProps) {
     reminderDays: defaultReminderDays,
   });
 
+  const previewRef = useRef<View>(null);
+  const isSaving = useRef(false);
+
   const handleAdd = async () => {
-    const item = await addItem({
-      ...values,
-      catalogId: entry.id || null,
-      name: entry.name,
-      compartment: entry.compartment,
-      imageKey: entry.imageKey,
+    if (isSaving.current) return;
+    isSaving.current = true;
+    const from = reduceMotion ? null : await measure(previewRef.current);
+    await deliver(key, entry, from, async () => {
+      const item = await addItem({
+        ...values,
+        catalogId: entry.id || null,
+        name: entry.name,
+        compartment: entry.compartment,
+        imageKey: entry.imageKey,
+      });
+      onAdded();
+      return item;
     });
-    onAdded(item);
   };
 
   return (
     <ScrollView contentContainerStyle={styles.details} showsVerticalScrollIndicator={false}>
-      <PanelHeader title={entry.name} onClose={onClose} />
+      <PanelHeader
+        title={entry.name}
+        brushColor={compartmentTheme[entry.compartment].accent}
+        onClose={onClose}
+      />
       <View style={styles.detailsPreview}>
-        <ItemImage
-          name={entry.name}
-          compartment={entry.compartment}
-          catalogId={entry.id}
-          size={92}
-        />
+        <View ref={previewRef} collapsable={false}>
+          <Animated.View style={!reduceMotion && FLOAT}>
+            <ItemImage
+              name={entry.name}
+              compartment={entry.compartment}
+              catalogId={entry.id}
+              size={92}
+            />
+          </Animated.View>
+        </View>
         <Text style={[typography.body, styles.helper, styles.detailsText]}>
           Goes in {COMPARTMENTS[entry.compartment].shortName}.
           {have
@@ -237,8 +288,10 @@ const styles = StyleSheet.create({
     flexWrap: 'wrap',
     gap: 10,
   },
-  tile: {
+  tileSlot: {
     width: '31%',
+  },
+  tile: {
     minHeight: 112,
     padding: spacing.sm,
     borderRadius: 14,

@@ -32,11 +32,15 @@ jest.mock('react-native-reanimated', () => {
     useAnimatedStyle: (fn) => fn(),
     withTiming: (toValue, _opts, cb) => { if (cb) cb(true); return toValue; },
     withSpring: (toValue) => toValue,
-    withSequence: (...args) => args[0],
+    withDelay: (_delay, value) => value,
+    withSequence: (...args) => args[args.length - 1],
     runOnJS: (fn) => fn,
     Easing: {
       bezier: () => () => 0,
       linear: () => 0,
+      quad: () => 0,
+      in: (fn) => fn,
+      out: (fn) => fn,
     },
     useReducedMotion: () => false,
     interpolate: (value, input, output) => (value >= input[input.length - 1] ? output[output.length - 1] : output[0]),
@@ -44,6 +48,10 @@ jest.mock('react-native-reanimated', () => {
     FadeIn: createAnimBuilder(),
     FadeInDown: createAnimBuilder(),
     FadeInUp: createAnimBuilder(),
+    FadeInRight: createAnimBuilder(),
+    FadeInLeft: createAnimBuilder(),
+    FadeOutLeft: createAnimBuilder(),
+    ZoomIn: createAnimBuilder(),
     FadeOut: createAnimBuilder(),
     FadeOutDown: createAnimBuilder(),
     FadeOutUp: createAnimBuilder(),
@@ -154,7 +162,10 @@ jest.mock('react-native-safe-area-context', () => {
 jest.mock('react-native-gesture-handler', () => {
   const React = require('react');
   const { View } = require('react-native');
+  const createGesture = () => new Proxy({}, { get: (_t, _k, self) => () => self });
   return {
+    Gesture: { Pan: createGesture },
+    GestureDetector: ({ children }) => children,
     GestureHandlerRootView: ({ children, style }) =>
       React.createElement(View, { style, testID: 'gesture-handler-root-view' }, children),
     Swipeable: ({ children, renderRightActions }) =>

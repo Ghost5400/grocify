@@ -83,6 +83,7 @@ export const SwipeableItemRow = React.memo(function SwipeableItemRow({
           compartment={item.compartment}
           reminderDays={item.reminderDays}
           catalogId={item.catalogId || undefined}
+          itemId={item.id}
           onPress={() => onPress(item)}
         />
       </ReanimatedSwipeable>

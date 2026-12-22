@@ -2,7 +2,7 @@
 // The laptop layout: one wide fridge, standing open in the kitchen. The shelves show
 // everything at once, and the open door is the panel where things get done.
 
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Platform,
   Pressable,
@@ -17,21 +17,30 @@ import {
 import Animated, {
   Easing,
   Extrapolation,
+  FadeIn,
+  FadeInUp,
+  FadeOutDown,
   interpolate,
   runOnJS,
   useAnimatedStyle,
   useSharedValue,
+  withSpring,
   withTiming,
 } from 'react-native-reanimated';
 import { Plus, Search, Undo2 } from 'lucide-react-native';
 import { GrocifyWordmark } from '@/components/common/SproutLogo';
 import { PrimaryButton } from '@/components/PrimaryButton';
+import { SoundToggle } from '@/components/SoundToggle';
 import { COMPARTMENT_LIST } from '@/data/compartments';
 import { CompartmentId, Item } from '@/domain/types';
+import { BrushWipe } from '@/effects/Brush';
+import { SHAKE } from '@/effects/motions';
+import { playSound } from '@/effects/sound';
+import { useFoodMoments } from '@/effects/useFoodMoments';
 import { DeleteConfirmSheet } from '@/features/inventory/DeleteConfirmSheet';
 import { useReducedMotion } from '@/hooks/useReducedMotion';
 import { selectItemsByCompartment, useFridgeStore } from '@/store/fridgeStore';
-import { colors, radius, spacing, typography } from '@/theme/tokens';
+import { colors, compartmentTheme, radius, spacing, typography } from '@/theme/tokens';
 import { AddPanel } from './AddPanel';
 import {
   COMPARTMENT_CHROME,
@@ -43,7 +52,9 @@ import {
 import { FridgeDoor } from './FridgeDoor';
 import { gradient } from './gradient';
 import { ItemPanel } from './ItemPanel';
+import { Mouse } from './Mouse';
 import { OverviewPanel } from './OverviewPanel';
+import { Mist } from '@/effects/Weather';
 import { NO_OUTLINE, webState } from './webState';
 
 const HEADER_HEIGHT = 76;
@@ -54,6 +65,8 @@ const MAX_WIDTH = 1600;
 const BODY_CHROME = 48; // enamel and liner on both sides
 const MIN_FRIDGE_HEIGHT = 590;
 const OPEN_MS = 1150;
+const CLOSE_MS = 1000;
+const PEEK = 0.05; // how far the door cracks open on hover
 const UNDO_MS = 6000;
 
 type Panel =
@@ -76,16 +89,15 @@ export function DesktopFridge({
   const { width, height } = useWindowDimensions();
   const reduceMotion = useReducedMotion();
   const items = useFridgeStore((state) => state.items);
-  const finishItem = useFridgeStore((state) => state.finishItem);
-  const restoreItem = useFridgeStore((state) => state.restoreItem);
-  const removeItem = useFridgeStore((state) => state.removeItem);
+  const { eat, toss, putBack } = useFoodMoments();
 
-  const [phase, setPhase] = useState<'closed' | 'opening' | 'open'>(
+  const [phase, setPhase] = useState<'closed' | 'opening' | 'open' | 'closing'>(
     startClosed ? 'closed' : 'open'
   );
   const [panel, setPanel] = useState<Panel>(
     startAdding ? { mode: 'add', compartment: 'veggies' } : OVERVIEW
   );
+  const searchRef = useRef<TextInput>(null);
   const [query, setQuery] = useState('');
   const [searchFocused, setSearchFocused] = useState(false);
   const [usedItem, setUsedItem] = useState<Item | null>(null);
@@ -119,13 +131,34 @@ export function DesktopFridge({
     Math.min(largestFood, Math.floor(shelfSpace / shelfCount) - SHELF_CHROME)
   );
 
-  const showOverview = useCallback(() => setPanel(OVERVIEW), []);
-  const startAdd = (compartment: CompartmentId) => setPanel({ mode: 'add', compartment });
+  // Changing what the door is for paints it over in the new color
+  const [wipe, setWipe] = useState<{ count: number; color: string }>({ count: 0, color: '' });
+  const panelRef = useRef(panel);
+  const showPanel = useCallback((next: Panel, color: string = colors.brand.sage) => {
+    if (next.mode !== panelRef.current.mode) {
+      setWipe((current) => ({ count: current.count + 1, color }));
+    }
+    panelRef.current = next;
+    setPanel(next);
+  }, []);
+  const showOverview = useCallback(() => showPanel(OVERVIEW), [showPanel]);
+  const startAdd = useCallback(
+    (compartment: CompartmentId) =>
+      showPanel({ mode: 'add', compartment }, compartmentTheme[compartment].accent),
+    [showPanel]
+  );
+  const showItem = (item: Item) =>
+    showPanel({ mode: 'item', id: item.id }, compartmentTheme[item.compartment].accent);
   const selectedItem = panel.mode === 'item' ? items.find((item) => item.id === panel.id) : null;
 
   const text = query.trim().toLowerCase();
   const isMatch = useCallback((item: Item) => item.name.toLowerCase().includes(text), [text]);
   const matchCount = useMemo(() => items.filter(isMatch).length, [items, isMatch]);
+
+  const nothingFound = text !== '' && matchCount === 0;
+  useEffect(() => {
+    if (nothingFound) playSound('sad');
+  }, [nothingFound]);
 
   useEffect(() => {
     if (!usedItem) return;
@@ -136,14 +169,28 @@ export function DesktopFridge({
   useEffect(() => {
     if (Platform.OS !== 'web') return;
     const handleKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') showOverview();
+      if (event.key === 'Escape') {
+        setQuery('');
+        showOverview();
+        return;
+      }
+      const isTyping = (event.target as HTMLElement | null)?.tagName === 'INPUT';
+      if (isTyping || event.metaKey || event.ctrlKey || event.altKey) return;
+      if (event.key === '/') {
+        event.preventDefault();
+        searchRef.current?.focus();
+      }
+      if (event.key === 'a') {
+        event.preventDefault();
+        startAdd('veggies');
+      }
     };
     window.addEventListener('keydown', handleKey);
     return () => window.removeEventListener('keydown', handleKey);
-  }, [showOverview]);
+  }, [showOverview, startAdd]);
 
   const handleUsedUp = async (item: Item) => {
-    await finishItem(item.id);
+    await eat(item);
     showOverview();
     setUsedItem(item);
   };
@@ -151,27 +198,36 @@ export function DesktopFridge({
   const handleUndo = async () => {
     if (!usedItem) return;
     setUsedItem(null);
-    await restoreItem(usedItem);
+    await putBack(usedItem);
   };
 
   const handleConfirmRemove = async () => {
     if (!removing) return;
     setRemoving(null);
+    await toss(removing);
     showOverview();
-    await removeItem(removing.id);
   };
 
   // 0 = shut, 0.5 = edge-on to the viewer, 1 = fully open
   const swing = useSharedValue(startClosed ? 0 : 1);
 
+  const [hasOpened, setHasOpened] = useState(false);
+
   const finishOpening = () => {
+    isMoving.current = false;
     setPhase('open');
     onOpened?.();
   };
 
+  // A late hover event must not cancel the swing, so check the door itself, not a render
+  const isMoving = useRef(false);
+
   const handleOpen = () => {
-    if (phase !== 'closed') return;
+    if (phase !== 'closed' || isMoving.current) return;
+    isMoving.current = true;
     setPhase('opening');
+    playSound('open');
+    setHasOpened(true);
     swing.value = withTiming(
       1,
       { duration: reduceMotion ? 0 : OPEN_MS, easing: Easing.bezier(0.45, 0, 0.2, 1) },
@@ -179,6 +235,34 @@ export function DesktopFridge({
         if (finished) runOnJS(finishOpening)();
       }
     );
+  };
+
+  const finishClosing = () => {
+    isMoving.current = false;
+    setPhase('closed');
+    setPanel(OVERVIEW);
+    panelRef.current = OVERVIEW;
+    setQuery('');
+    setUsedItem(null);
+  };
+
+  const handleClose = () => {
+    if (phase !== 'open' || isMoving.current) return;
+    isMoving.current = true;
+    setPhase('closing');
+    playSound('close');
+    swing.value = withTiming(
+      0,
+      { duration: reduceMotion ? 0 : CLOSE_MS, easing: Easing.bezier(0.5, 0, 0.7, 0.6) },
+      (finished) => {
+        if (finished) runOnJS(finishClosing)();
+      }
+    );
+  };
+
+  const handlePeek = (isPeeking: boolean) => {
+    if (phase !== 'closed' || isMoving.current || reduceMotion) return;
+    swing.value = withSpring(isPeeking ? PEEK : 0, { damping: 14, stiffness: 120 });
   };
 
   const outsideStyle = useAnimatedStyle(() => ({
@@ -195,6 +279,10 @@ export function DesktopFridge({
       { rotateY: `${interpolate(swing.value, [0.5, 1], [-90, 0], Extrapolation.CLAMP)}deg` },
     ],
   }));
+  // Light spilling out as the seal breaks
+  const glowStyle = useAnimatedStyle(() => ({
+    opacity: interpolate(swing.value, [0, 0.3, 1], [0.4, 0.95, 0], Extrapolation.CLAMP),
+  }));
   const welcomeStyle = useAnimatedStyle(() => ({
     opacity: interpolate(swing.value, [0, 0.3], [1, 0], Extrapolation.CLAMP),
   }));
@@ -202,12 +290,31 @@ export function DesktopFridge({
   return (
     <ScrollView style={styles.screen} contentContainerStyle={styles.scene}>
       <View style={[columnStyle, styles.header]}>
-        <GrocifyWordmark size="compact" textStyle={styles.wordmark} />
-        {phase !== 'closed' && (
-          <View style={styles.tools}>
-            <View style={[styles.search, searchFocused && styles.searchFocused]}>
+        <Pressable
+          testID="desktop-close-fridge"
+          onPress={handleClose}
+          disabled={phase !== 'open'}
+          accessibilityRole="button"
+          accessibilityLabel="Close the fridge"
+        >
+          <GrocifyWordmark size="compact" textStyle={styles.wordmark} />
+        </Pressable>
+        {phase === 'closed' ? (
+          <SoundToggle />
+        ) : (
+          <Animated.View entering={FadeIn.duration(400)} style={styles.tools}>
+            <SoundToggle />
+            <Animated.View
+              key={nothingFound ? 'missing' : 'search'}
+              style={[
+                styles.search,
+                searchFocused && styles.searchFocused,
+                nothingFound && !reduceMotion && SHAKE,
+              ]}
+            >
               <Search size={18} color={colors.ink.label} strokeWidth={2.2} />
               <TextInput
+                ref={searchRef}
                 testID="desktop-search"
                 value={query}
                 onChangeText={setQuery}
@@ -224,10 +331,13 @@ export function DesktopFridge({
                   {matchCount === 0 ? 'Not in your fridge' : `${matchCount} found`}
                 </Text>
               )}
-            </View>
+            </Animated.View>
             <Pressable
               testID="desktop-add"
-              onPress={() => startAdd('veggies')}
+              onPress={() => {
+                playSound('tap');
+                startAdd('veggies');
+              }}
               accessibilityRole="button"
               accessibilityLabel="Add item"
               style={webState(({ hovered, focused }) => [
@@ -238,7 +348,7 @@ export function DesktopFridge({
               <Plus size={20} color={colors.white} strokeWidth={2.4} />
               <Text style={[typography.label, styles.addText]}>Add item</Text>
             </Pressable>
-          </View>
+          </Animated.View>
         )}
       </View>
 
@@ -249,7 +359,7 @@ export function DesktopFridge({
               <View style={styles.interior} />
             ) : (
               <View style={styles.interior}>
-                {shelvesByCompartment.map(({ id, items: shelved }) => (
+                {shelvesByCompartment.map(({ id, items: shelved }, level) => (
                   <CompartmentShelves
                     key={id}
                     compartment={id}
@@ -258,18 +368,27 @@ export function DesktopFridge({
                     foodSize={foodSize}
                     selectedId={selectedItem?.id ?? null}
                     isMatch={isMatch}
-                    onSelect={(item) => setPanel({ mode: 'item', id: item.id })}
-                    onAdd={() => startAdd(id)}
+                    isSearching={text !== ''}
+                    entranceDelay={(hasOpened ? 420 : 120) + level * 170}
+                    onSelect={showItem}
+                    onAdd={() => {
+                      playSound('tap');
+                      startAdd(id);
+                    }}
                   />
                 ))}
               </View>
             )}
             {phase !== 'open' && (
+              <Animated.View style={[styles.glow, glowStyle]} pointerEvents="none" />
+            )}
+            {phase !== 'closed' && phase !== 'closing' && hasOpened && <Mist />}
+            {phase !== 'open' && (
               <Animated.View
                 style={[styles.outside, outsideStyle]}
                 pointerEvents={phase === 'closed' ? 'auto' : 'none'}
               >
-                <FridgeDoor />
+                <FridgeDoor onOpen={handleOpen} onPeek={handlePeek} />
               </Animated.View>
             )}
           </View>
@@ -295,12 +414,22 @@ export function DesktopFridge({
               <Text style={[typography.bodyLg, styles.welcomeText]}>
                 See everything you have, know what to use first, and stop throwing food away.
               </Text>
-              <PrimaryButton
-                testID="desktop-open-fridge"
-                label="Open my fridge"
-                variant="none"
-                onPress={handleOpen}
-              />
+              <View
+                {...hoverProps(
+                  () => handlePeek(true),
+                  () => handlePeek(false)
+                )}
+              >
+                <PrimaryButton
+                  testID="desktop-open-fridge"
+                  label="Open my fridge"
+                  variant="none"
+                  onPress={handleOpen}
+                />
+              </View>
+              <Text style={[typography.body, styles.welcomeText]}>
+                The magnets move, by the way.
+              </Text>
             </Animated.View>
           )}
 
@@ -312,38 +441,51 @@ export function DesktopFridge({
                 STICKY,
                 { width: doorWidth, height: bodyHeight },
                 // A finished 3D transform still softens text, so drop it once open
-                phase === 'opening' && insideStyle,
+                phase !== 'open' && insideStyle,
               ]}
             >
               <View style={[styles.hinge, styles.hingeTop]} />
               <View style={[styles.hinge, styles.hingeBottom]} />
               <View style={styles.liner}>
-                {panel.mode === 'add' ? (
-                  <AddPanel
-                    key={panel.compartment}
-                    initialCompartment={panel.compartment}
-                    onClose={showOverview}
-                    onAdded={showOverview}
-                  />
-                ) : selectedItem ? (
-                  <ItemPanel
-                    key={selectedItem.id}
-                    item={selectedItem}
-                    onClose={showOverview}
-                    onUsedUp={handleUsedUp}
-                    onRemove={setRemoving}
-                  />
-                ) : (
-                  <OverviewPanel
-                    pinTray={bodyHeight >= 700}
-                    onSelect={(item) => setPanel({ mode: 'item', id: item.id })}
-                    onUsedUp={handleUsedUp}
-                    onRemove={setRemoving}
-                    onAdd={() => startAdd('veggies')}
-                  />
-                )}
+                <Animated.View
+                  key={`${panel.mode}-${wipe.count}`}
+                  entering={
+                    wipe.count > 0 && !reduceMotion ? FadeIn.delay(250).duration(160) : undefined
+                  }
+                  style={[styles.panel, usedItem && styles.panelAboveUndo]}
+                >
+                  {panel.mode === 'add' ? (
+                    <AddPanel
+                      key={panel.compartment}
+                      initialCompartment={panel.compartment}
+                      onClose={showOverview}
+                      onAdded={showOverview}
+                    />
+                  ) : selectedItem ? (
+                    <ItemPanel
+                      key={selectedItem.id}
+                      item={selectedItem}
+                      onClose={showOverview}
+                      onUsedUp={handleUsedUp}
+                      onRemove={setRemoving}
+                    />
+                  ) : (
+                    <OverviewPanel
+                      pinTray={bodyHeight >= 700}
+                      onSelect={showItem}
+                      onUsedUp={handleUsedUp}
+                      onRemove={setRemoving}
+                      onAdd={() => startAdd('veggies')}
+                    />
+                  )}
+                </Animated.View>
+                {wipe.count > 0 && <BrushWipe key={wipe.count} color={wipe.color} />}
                 {usedItem && (
-                  <View style={styles.undoBar}>
+                  <Animated.View
+                    entering={reduceMotion ? undefined : FadeInUp.duration(260)}
+                    exiting={reduceMotion ? undefined : FadeOutDown.duration(200)}
+                    style={styles.undoBar}
+                  >
                     <Text style={[typography.body, styles.undoText]} numberOfLines={1}>
                       {usedItem.name} used up
                     </Text>
@@ -357,7 +499,7 @@ export function DesktopFridge({
                       <Undo2 size={18} color={colors.white} strokeWidth={2.2} />
                       <Text style={[typography.label, styles.undoText]}>Undo</Text>
                     </Pressable>
-                  </View>
+                  </Animated.View>
                 )}
               </View>
             </Animated.View>
@@ -366,6 +508,7 @@ export function DesktopFridge({
       </View>
 
       <View style={styles.floor} pointerEvents="none" />
+      {items.length === 0 && phase === 'open' && <Mouse />}
 
       <DeleteConfirmSheet
         visible={Boolean(removing)}
@@ -375,6 +518,11 @@ export function DesktopFridge({
       />
     </ScrollView>
   );
+}
+
+/** Hover handlers for plain views; web only, so not in React Native's types. */
+function hoverProps(onEnter: () => void, onLeave: () => void): object {
+  return Platform.OS === 'web' ? { onMouseEnter: onEnter, onMouseLeave: onLeave } : {};
 }
 
 // When the shelves outgrow the window, the door follows the scroll
@@ -478,6 +626,21 @@ const styles = StyleSheet.create({
     borderRadius: 24,
     backgroundColor: '#EEF2F2',
     boxShadow: 'inset 0 3px 9px rgba(30,50,70,0.28)',
+  },
+  glow: {
+    ...StyleSheet.absoluteFill,
+    zIndex: 4,
+    borderTopLeftRadius: 34,
+    borderTopRightRadius: 34,
+    ...gradient(
+      'radial-gradient(ellipse at 40% 40%, #FFFFFF 0%, #FFFBEA 45%, rgba(255,250,230,0.55) 100%)'
+    ),
+  },
+  panel: {
+    flex: 1,
+  },
+  panelAboveUndo: {
+    paddingBottom: 70,
   },
   outside: {
     ...StyleSheet.absoluteFill,

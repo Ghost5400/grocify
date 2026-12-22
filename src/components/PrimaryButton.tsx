@@ -11,6 +11,7 @@ import {
 import Animated from 'react-native-reanimated';
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 import { ArrowRight, Check } from 'lucide-react-native';
+import { playSound } from '@/effects/sound';
 import { usePressScale } from '@/hooks/usePressScale';
 import { useSvgId } from '@/hooks/useSvgId';
 import { colors, elevation, radius, spacing, typography } from '@/theme/tokens';
@@ -36,7 +37,7 @@ export function PrimaryButton({
 }: PrimaryButtonProps) {
   const gradientId = useSvgId('buttonGrad');
   const { animatedStyle, onPressIn, onPressOut } = usePressScale({
-    targetScale: 0.98,
+    targetScale: 0.95,
     inDuration: 90,
     outDuration: 120,
   });
@@ -62,7 +63,10 @@ export function PrimaryButton({
     >
       <Pressable
         testID={testID}
-        onPress={onPress}
+        onPress={() => {
+          playSound('tap');
+          onPress();
+        }}
         onPressIn={onPressIn}
         onPressOut={onPressOut}
         disabled={disabled}

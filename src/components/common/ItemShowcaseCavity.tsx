@@ -6,7 +6,8 @@ import { StyleProp, StyleSheet, View, ViewStyle } from 'react-native';
 import Svg, { Defs, LinearGradient, Line, Rect, Stop } from 'react-native-svg';
 import { LightStrip } from '@/components/LightStrip';
 import { ItemImage } from '@/components/ItemImage';
-import { CompartmentId } from '@/domain/types';
+import { CompartmentId, Item } from '@/domain/types';
+import { LivingFood } from '@/effects/LivingFood';
 import { useSvgId } from '@/hooks/useSvgId';
 import { compartmentTheme, radius } from '@/theme/tokens';
 
@@ -16,6 +17,10 @@ export interface ItemShowcaseCavityProps {
   catalogId?: string;
   height?: number; // default 258 pt (Details), ~190 pt (Review)
   imageSize?: number; // default 180 pt (Details), ~130 pt (Review)
+  /** The food reacts to these: it hops with the amount, and its mood follows the date. */
+  quantity?: number;
+  expiryDate?: string;
+  reminderDays?: number;
   style?: StyleProp<ViewStyle>;
   testID?: string;
 }
@@ -26,11 +31,26 @@ export function ItemShowcaseCavity({
   catalogId,
   height = 258,
   imageSize = 180,
+  quantity = 1,
+  expiryDate = '',
+  reminderDays = 2,
   style,
   testID = 'item-showcase-cavity',
 }: ItemShowcaseCavityProps) {
   const theme = compartmentTheme[compartment];
   const gradientId = useSvgId('cavityGrad');
+  const food: Item = {
+    id: 'preview',
+    catalogId: catalogId || null,
+    name: itemName,
+    compartment,
+    imageKey: 'custom',
+    quantity,
+    expiryDate,
+    reminderDays,
+    notificationId: null,
+    addedAt: '',
+  };
 
   return (
     <View
@@ -105,12 +125,14 @@ export function ItemShowcaseCavity({
 
       {/* Food Item Image sitting on shelf */}
       <View style={styles.itemContainer} pointerEvents="none">
-        <ItemImage
-          name={itemName}
-          compartment={compartment}
-          catalogId={catalogId}
-          size={imageSize}
-        />
+        <LivingFood item={food} size={imageSize} dropDelay={250} isAwake>
+          <ItemImage
+            name={itemName}
+            compartment={compartment}
+            catalogId={catalogId}
+            size={imageSize}
+          />
+        </LivingFood>
         {/* Soft elliptical contact shadow beneath item */}
         <View
           style={[

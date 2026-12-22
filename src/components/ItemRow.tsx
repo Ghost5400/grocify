@@ -8,8 +8,12 @@ import {
   View,
   ViewStyle,
 } from 'react-native';
-import Animated from 'react-native-reanimated';
+import Animated, { useReducedMotion } from 'react-native-reanimated';
 import { CompartmentId } from '@/domain/types';
+import { SHIVER, SLUMP } from '@/effects/motions';
+import { playSound } from '@/effects/sound';
+import { useFoodPlace } from '@/effects/useFoodPlace';
+import { getStatus } from '@/domain/status';
 import { usePressScale } from '@/hooks/usePressScale';
 import { compartmentTheme, elevation, radius, spacing, typography } from '@/theme/tokens';
 import { formatDateShort } from '@/utils/date';
@@ -23,6 +27,7 @@ export interface ItemRowProps {
   compartment: CompartmentId;
   reminderDays?: number;
   catalogId?: string;
+  itemId?: string;
   onPress?: () => void;
   style?: StyleProp<ViewStyle>;
   testID?: string;
@@ -35,6 +40,7 @@ export function ItemRow({
   compartment,
   reminderDays = 2,
   catalogId,
+  itemId,
   onPress,
   style,
   testID,
@@ -45,6 +51,11 @@ export function ItemRow({
     inDuration: 90,
     outDuration: 120,
   });
+
+  const reduceMotion = useReducedMotion();
+  const { ref, isAway } = useFoodPlace(itemId ?? null);
+  const status = getStatus({ expiryDate, reminderDays });
+  const mood = status === 'expired' ? SLUMP : status === 'expiringSoon' ? SHIVER : null;
 
   const formattedDate = formatDateShort(expiryDate);
   const subtitle = `Qty ${quantity} · Expires ${formattedDate}`;
@@ -60,7 +71,10 @@ export function ItemRow({
     >
       <Pressable
         testID={testID}
-        onPress={onPress}
+        onPress={() => {
+          playSound('tap');
+          onPress?.();
+        }}
         onPressIn={onPressIn}
         onPressOut={onPressOut}
         disabled={!onPress}
@@ -76,12 +90,16 @@ export function ItemRow({
 
         {/* Left 60x60 square with item image */}
         <View style={styles.imageSquare}>
-          <ItemImage
-            name={name}
-            catalogId={catalogId}
-            compartment={compartment}
-            size={48}
-          />
+          <View ref={ref} collapsable={false} style={isAway && styles.away}>
+            <Animated.View style={!reduceMotion && mood}>
+              <ItemImage
+                name={name}
+                catalogId={catalogId}
+                compartment={compartment}
+                size={48}
+              />
+            </Animated.View>
+          </View>
         </View>
 
         {/* Middle title and subtitle */}
@@ -131,6 +149,9 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: 'rgba(255, 255, 255, 0.65)',
     pointerEvents: 'none',
+  },
+  away: {
+    opacity: 0,
   },
   imageSquare: {
     width: 60,

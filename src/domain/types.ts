@@ -22,6 +22,7 @@ export interface Settings {
   defaultReminderDays: number; // default 2
   hasSeenWelcome: boolean;
   hasPromptedNotificationPermission?: boolean;
+  soundOff?: boolean;
 }
 
 export type SortMode = 'expiry' | 'name' | 'added';

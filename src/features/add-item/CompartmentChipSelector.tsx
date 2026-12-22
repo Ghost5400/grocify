@@ -14,6 +14,7 @@ import {
 import * as Haptics from 'expo-haptics';
 import { CompartmentIconCircle } from '@/components/CompartmentIconCircle';
 import { COMPARTMENT_LIST } from '@/data/compartments';
+import { playSound } from '@/effects/sound';
 import { CompartmentId } from '@/domain/types';
 import { colors, compartmentTheme, radius, spacing, typography } from '@/theme/tokens';
 
@@ -38,6 +39,7 @@ export function CompartmentChipSelector({
         // Fallback in tests
       }
     }
+    playSound('note', COMPARTMENT_LIST.findIndex((comp) => comp.id === id) * 2);
     onSelect(id);
   };
 

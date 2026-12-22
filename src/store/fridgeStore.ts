@@ -25,6 +25,7 @@ export interface FridgeState {
   finishItem: (id: string) => Promise<void>;
   restoreItem: (item: Item) => Promise<void>;
   setDefaultReminderDays: (days: number) => void;
+  setSoundOff: (soundOff: boolean) => void;
   markWelcomeSeen: () => void;
   setHasPromptedNotificationPermission: (prompted: boolean) => void;
   reconcileNotifications: () => Promise<void>;
@@ -162,6 +163,10 @@ export const useFridgeStore = create<FridgeState>()(
           items: [{ ...item, notificationId }, ...state.items],
           history: state.history.filter((entry) => entry.itemId !== item.id),
         }));
+      },
+
+      setSoundOff: (soundOff) => {
+        set((state) => ({ settings: { ...state.settings, soundOff } }));
       },
 
       setDefaultReminderDays: (defaultReminderDays) => {

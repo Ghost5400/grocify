@@ -15,7 +15,7 @@ import {
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as Haptics from 'expo-haptics';
-import Animated, { FadeIn, FadeInDown } from 'react-native-reanimated';
+import Animated, { FadeInDown } from 'react-native-reanimated';
 import { ChevronLeft, Plus, Search, X } from 'lucide-react-native';
 import { FridgeFrame } from '@/components/FridgeFrame';
 import { ItemImage } from '@/components/ItemImage';
@@ -26,6 +26,7 @@ import { COMPARTMENTS } from '@/data/compartments';
 import { foodKey, getStock } from '@/domain/insights';
 import { CatalogEntry, CompartmentId } from '@/domain/types';
 import { CompartmentChipSelector } from '@/features/add-item/CompartmentChipSelector';
+import { playSound } from '@/effects/sound';
 import { useGoBack } from '@/hooks/useGoBack';
 import { useDraftStore } from '@/store/draftStore';
 import { useFridgeStore } from '@/store/fridgeStore';
@@ -98,6 +99,7 @@ export default function ItemPickerScreen() {
       }
     }
 
+    playSound('note', 4);
     setCatalogEntry(entry);
     setQuantity(1);
     setExpiryDate(null);
@@ -226,7 +228,7 @@ export default function ItemPickerScreen() {
             columnWrapperStyle={styles.gridRow}
             contentContainerStyle={styles.gridContent}
             showsVerticalScrollIndicator={false}
-            renderItem={({ item }) => {
+            renderItem={({ item, index }) => {
               if (item === 'spacer') return <View style={styles.tileSlot} />;
 
               if (item === 'custom') {
@@ -263,7 +265,12 @@ export default function ItemPickerScreen() {
               const tileTheme = compartmentTheme[item.compartment];
               const inFridge = stock.get(foodKey({ catalogId: item.id, name: item.name }));
               return (
-                <Animated.View entering={FadeIn.duration(200)} style={styles.tileSlot}>
+                <Animated.View
+                  entering={FadeInDown.delay(index * 30)
+                    .springify()
+                    .damping(13)}
+                  style={styles.tileSlot}
+                >
                   <Pressable
                     testID={`picker-tile-${item.id}`}
                     onPress={() => handleSelectItem(item)}

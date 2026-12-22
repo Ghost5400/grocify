@@ -24,6 +24,8 @@ import { LightStrip } from '@/components/LightStrip';
 import { ScreenHeader } from '@/components/ScreenHeader';
 import { ShelfPreview } from '@/components/fridge/ShelfPreview';
 import { CompartmentId, Item } from '@/domain/types';
+import { playSound } from '@/effects/sound';
+import { Snow } from '@/effects/Weather';
 import { usePressScale } from '@/hooks/usePressScale';
 import { useSvgId } from '@/hooks/useSvgId';
 import { selectCompartmentSummary } from '@/store/fridgeStore';
@@ -39,6 +41,9 @@ export interface CompartmentPanelProps {
   style?: StyleProp<ViewStyle>;
   testID?: string;
 }
+
+// Top to bottom, for sound pitch and the order food drops in
+const LEVEL: Record<CompartmentId, number> = { freezer: 0, packed: 1, veggies: 2 };
 
 export function CompartmentPanel({
   compartment,
@@ -89,6 +94,7 @@ export function CompartmentPanel({
     if (Platform.OS !== 'web') {
       Haptics.selectionAsync().catch(() => {});
     }
+    playSound('note', LEVEL[compartment] * 2);
     onPress();
   };
 
@@ -134,6 +140,8 @@ export function CompartmentPanel({
             fill={`url(#${gradientId})`}
           />
         </Svg>
+
+        {compartment === 'freezer' && <Snow />}
 
         {/* 1 pt inner white border at 50% */}
         <View
@@ -182,7 +190,11 @@ export function CompartmentPanel({
 
         {/* Shelf Preview area with items */}
         <View style={styles.shelfArea} pointerEvents="none">
-          <ShelfPreview compartment={compartment} items={items} />
+          <ShelfPreview
+            compartment={compartment}
+            items={items}
+            dropDelay={260 + LEVEL[compartment] * 150}
+          />
         </View>
 
         {/* Soft Accent Glow Pulse Overlay on Item Added */}

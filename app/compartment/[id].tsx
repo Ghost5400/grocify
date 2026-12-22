@@ -24,6 +24,9 @@ import {
   InventoryHeader,
   SwipeableItemRow,
 } from '@/features/inventory';
+import { BrushWipe } from '@/effects/Brush';
+import { playSound } from '@/effects/sound';
+import { useFoodMoments } from '@/effects/useFoodMoments';
 import { useGoBack } from '@/hooks/useGoBack';
 import { selectItemsByCompartment, useFridgeStore } from '@/store/fridgeStore';
 import {
@@ -79,9 +82,7 @@ export default function CompartmentInventoryScreen() {
     [allItems, validId, sortMode]
   );
   const updateItem = useFridgeStore((state) => state.updateItem);
-  const removeItem = useFridgeStore((state) => state.removeItem);
-  const finishItem = useFridgeStore((state) => state.finishItem);
-  const restoreItem = useFridgeStore((state) => state.restoreItem);
+  const { eat, toss, putBack } = useFoodMoments();
 
   // Modal states for editing and deleting
   const [editingItem, setEditingItem] = useState<Item | null>(null);
@@ -112,6 +113,7 @@ export default function CompartmentInventoryScreen() {
   const handleSaveEdit = useCallback(
     async (patch: { quantity: number; expiryDate: string; reminderDays: number }) => {
       if (!editingItem) return;
+      playSound('save');
       await updateItem(editingItem.id, patch);
       setEditingItem(null);
     },
@@ -129,22 +131,21 @@ export default function CompartmentInventoryScreen() {
     if (!editingItem) return;
     const target = editingItem;
     setEditingItem(null);
-    await finishItem(target.id);
+    await eat(target);
     setUsedItem(target);
-  }, [editingItem, finishItem]);
+  }, [editingItem, eat]);
 
   const handleUndo = useCallback(async () => {
     if (!usedItem) return;
     setUsedItem(null);
-    await restoreItem(usedItem);
-  }, [usedItem, restoreItem]);
+    await putBack(usedItem);
+  }, [usedItem, putBack]);
 
   const handleConfirmDelete = useCallback(async () => {
     if (!deletingItem) return;
-    const idToDelete = deletingItem.id;
     setDeletingItem(null);
-    await removeItem(idToDelete);
-  }, [deletingItem, removeItem]);
+    await toss(deletingItem);
+  }, [deletingItem, toss]);
 
   const getItemLayout = useCallback(
     (_data: ArrayLike<Item> | null | undefined, index: number) => ({
@@ -192,6 +193,8 @@ export default function CompartmentInventoryScreen() {
           style={styles.frame}
           innerStyle={[styles.innerFrame, { backgroundColor: theme.surface }]}
         >
+          <BrushWipe key={validId} color={theme.accent} startCovered />
+
           {/* 1. Header Pill (72 pt) with back arrow, 52 pt icon, title, count chip, and + button */}
           <Animated.View entering={FadeIn.duration(260)} style={styles.headerWrapper}>
             <InventoryHeader
@@ -210,7 +213,10 @@ export default function CompartmentInventoryScreen() {
           {items.length > 1 && (
             <Pressable
               testID="inventory-sort"
-              onPress={() => setSortMode(NEXT_SORT[sortMode])}
+              onPress={() => {
+                playSound('whoosh');
+                setSortMode(NEXT_SORT[sortMode]);
+              }}
               accessibilityRole="button"
               accessibilityLabel={`Sorted by ${SORT_LABELS[sortMode]}. Change order`}
               hitSlop={{ top: 8, bottom: 8 }}

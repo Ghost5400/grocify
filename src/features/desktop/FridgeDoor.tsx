@@ -1,11 +1,11 @@
 // src/features/desktop/FridgeDoor.tsx
 // The closed retro door pair that covers the shelves on the welcome screen.
 
-import React from 'react';
-import { StyleSheet, View } from 'react-native';
-import { GrocifyWordmark } from '@/components/common/SproutLogo';
+import React, { useState } from 'react';
+import { Pressable, StyleSheet, View } from 'react-native';
 import { colors } from '@/theme/tokens';
 import { gradient } from './gradient';
+import { MagnetLetters } from './MagnetLetters';
 
 // Light falls from the upper left: a broad soft sheen, then the enamel turning away
 const ENAMEL = [
@@ -14,16 +14,42 @@ const ENAMEL = [
 ].join(', ');
 const CHROME = 'linear-gradient(180deg, #FFFFFF 0%, #C9D0D0 45%, #8F9A9C 55%, #E4E8E7 100%)';
 
-export function FridgeDoor() {
+export interface FridgeDoorProps {
+  onOpen: () => void;
+  onPeek: (isPeeking: boolean) => void;
+}
+
+export function FridgeDoor({ onOpen, onPeek }: FridgeDoorProps) {
+  const [reach, setReach] = useState({ x: 300, y: 120 });
+
+  // Sits behind the magnets, so dragging a letter does not open the door
+  const pull = (
+    <Pressable
+      focusable={false}
+      aria-hidden
+      onPress={onOpen}
+      onHoverIn={() => onPeek(true)}
+      onHoverOut={() => onPeek(false)}
+      style={StyleSheet.absoluteFill}
+    />
+  );
+
   return (
     <View style={styles.doors}>
       <View style={[styles.door, styles.freezer]}>
-        <View style={[styles.handle, styles.freezerHandle]} />
+        {pull}
+        <View style={[styles.handle, styles.freezerHandle]} pointerEvents="none" />
       </View>
-      <View style={[styles.door, styles.main]}>
-        <View style={[styles.handle, styles.mainHandle]} />
-        <View style={styles.trim} />
-        <GrocifyWordmark embossed style={styles.wordmark} />
+      <View
+        style={[styles.door, styles.main]}
+        onLayout={({ nativeEvent: { layout } }) =>
+          setReach({ x: layout.width / 2 - 50, y: layout.height / 2 - 60 })
+        }
+      >
+        {pull}
+        <View style={[styles.handle, styles.mainHandle]} pointerEvents="none" />
+        <View style={styles.trim} pointerEvents="none" />
+        <MagnetLetters reach={reach} />
       </View>
     </View>
   );
@@ -64,9 +90,6 @@ const styles = StyleSheet.create({
     borderBottomLeftRadius: 5,
     ...gradient(CHROME),
     boxShadow: '0 2px 4px rgba(30,50,70,0.28)',
-  },
-  wordmark: {
-    transform: [{ scale: 1.7 }],
   },
   handle: {
     position: 'absolute',

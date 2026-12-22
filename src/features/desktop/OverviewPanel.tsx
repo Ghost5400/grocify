@@ -3,12 +3,21 @@
 
 import React from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import Animated, {
+  FadeInRight,
+  FadeOutLeft,
+  LinearTransition,
+  useReducedMotion,
+} from 'react-native-reanimated';
 import { ItemImage } from '@/components/ItemImage';
 import { PrimaryButton } from '@/components/PrimaryButton';
 import { getAttention, getMonthTally, sortItems } from '@/domain/insights';
-import { getStatusLabel } from '@/domain/status';
+import { getStatus, getStatusLabel } from '@/domain/status';
 import { Item } from '@/domain/types';
 import { ReminderChipGroup } from '@/features/add-item/ReminderChipGroup';
+import { BrushUnderline } from '@/effects/Brush';
+import { SHIVER, SLUMP } from '@/effects/motions';
+import { playSound } from '@/effects/sound';
 import { useFridgeStore } from '@/store/fridgeStore';
 import { colors, radius, spacing, typography } from '@/theme/tokens';
 import { webState } from './webState';
@@ -70,8 +79,15 @@ export function OverviewPanel({
             <Text style={[typography.titleLg, styles.title]} accessibilityRole="header">
               {useFirst.length > 0 ? 'Use these first' : 'Nothing to rush'}
             </Text>
-            {useFirst.map((item) => (
+            <BrushUnderline
+              key={useFirst.length > 0 ? 'rush' : 'calm'}
+              color={useFirst.length > 0 ? '#E9A82A' : colors.brand.forest}
+              width={190}
+              delay={350}
+            />
+            {useFirst.map((item, index) => (
               <Row
+                index={index}
                 key={item.id}
                 item={item}
                 action="Used it up"
@@ -92,8 +108,9 @@ export function OverviewPanel({
             <Text style={[typography.titleMd, styles.title]} accessibilityRole="header">
               Past their date
             </Text>
-            {expired.map((item) => (
+            {expired.map((item, index) => (
               <Row
+                index={useFirst.length + index}
                 key={item.id}
                 item={item}
                 action="Remove"
@@ -112,18 +129,28 @@ export function OverviewPanel({
 }
 
 interface RowProps {
+  index: number;
   item: Item;
   action: string;
   onAction: (item: Item) => void;
   onSelect: (item: Item) => void;
 }
 
-function Row({ item, action, onAction, onSelect }: RowProps) {
+function Row({ index, item, action, onAction, onSelect }: RowProps) {
+  const reduceMotion = useReducedMotion();
   return (
-    <View style={styles.row}>
+    <Animated.View
+      entering={reduceMotion ? undefined : FadeInRight.delay(200 + index * 70).duration(260)}
+      exiting={reduceMotion ? undefined : FadeOutLeft.duration(220)}
+      layout={reduceMotion ? undefined : LinearTransition.duration(260)}
+      style={styles.row}
+    >
       <Pressable
         testID={`overview-item-${item.id}`}
-        onPress={() => onSelect(item)}
+        onPress={() => {
+          playSound('note', index);
+          onSelect(item);
+        }}
         accessibilityRole="button"
         accessibilityLabel={`Open ${item.name}`}
         style={webState(({ hovered, focused }) => [
@@ -131,12 +158,14 @@ function Row({ item, action, onAction, onSelect }: RowProps) {
           (hovered || focused) && styles.rowActive,
         ])}
       >
-        <ItemImage
-          name={item.name}
-          compartment={item.compartment}
-          catalogId={item.catalogId ?? undefined}
-          size={44}
-        />
+        <Animated.View style={!reduceMotion && (getStatus(item) === 'expired' ? SLUMP : SHIVER)}>
+          <ItemImage
+            name={item.name}
+            compartment={item.compartment}
+            catalogId={item.catalogId ?? undefined}
+            size={44}
+          />
+        </Animated.View>
         <View style={styles.rowText}>
           <Text style={[typography.bodyLg, styles.title]} numberOfLines={1}>
             {item.name}
@@ -156,7 +185,7 @@ function Row({ item, action, onAction, onSelect }: RowProps) {
       >
         <Text style={[typography.label, styles.title]}>{action}</Text>
       </Pressable>
-    </View>
+    </Animated.View>
   );
 }
 

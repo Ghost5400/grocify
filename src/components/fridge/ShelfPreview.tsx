@@ -6,6 +6,7 @@ import React from 'react';
 import { StyleProp, StyleSheet, Text, View, ViewStyle } from 'react-native';
 import { GlassShelf } from '@/components/GlassShelf';
 import { ItemImage } from '@/components/ItemImage';
+import { LivingFood } from '@/effects/LivingFood';
 import { CompartmentId, Item } from '@/domain/types';
 import { compartmentTheme, typography } from '@/theme/tokens';
 
@@ -13,6 +14,7 @@ export interface ShelfPreviewProps {
   compartment: CompartmentId;
   items: Item[];
   maxVisible?: number;
+  dropDelay?: number;
   style?: StyleProp<ViewStyle>;
 }
 
@@ -20,6 +22,7 @@ export function ShelfPreview({
   compartment,
   items,
   maxVisible = 6,
+  dropDelay = 0,
   style,
 }: ShelfPreviewProps) {
   const theme = compartmentTheme[compartment];
@@ -58,13 +61,20 @@ export function ShelfPreview({
                   ]}
                   testID={`shelf-item-${item.id}`}
                 >
-                  {/* Item Image (contain, ~64-72 pt) */}
-                  <ItemImage
-                    name={item.name}
-                    compartment={compartment}
-                    catalogId={item.catalogId ?? undefined}
+                  <LivingFood
+                    item={item}
                     size={imageSize}
-                  />
+                    index={index}
+                    dropDelay={dropDelay + index * 60}
+                    isPlaced
+                  >
+                    <ItemImage
+                      name={item.name}
+                      compartment={compartment}
+                      catalogId={item.catalogId ?? undefined}
+                      size={imageSize}
+                    />
+                  </LivingFood>
                   {/* Soft contact shadow ellipse beneath the item */}
                   <View style={styles.contactShadow} />
                 </View>

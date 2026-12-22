@@ -127,6 +127,8 @@ export default function DetailsScreen() {
                 catalogId={catalogEntry?.id}
                 height={isTallScreen ? 258 : 180}
                 imageSize={isTallScreen ? 180 : 130}
+                quantity={quantity}
+                expiryDate={expiryDate ?? ''}
               />
             </Animated.View>
 

@@ -13,6 +13,7 @@ import {
 } from 'react-native';
 import * as Haptics from 'expo-haptics';
 import { Bell } from 'lucide-react-native';
+import { playSound } from '@/effects/sound';
 import { colors, radius, spacing, typography } from '@/theme/tokens';
 import { REMINDER_HELPER, REMINDER_LABEL } from '@/utils/reminderCopy';
 
@@ -49,6 +50,7 @@ export function ReminderChipGroup({
         // Fallback in tests
       }
     }
+    playSound('tick', days);
     onSelect(days);
   };
 

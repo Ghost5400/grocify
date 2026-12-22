@@ -11,6 +11,7 @@ import {
 import { ChevronLeft, Plus } from 'lucide-react-native';
 import * as Haptics from 'expo-haptics';
 import { CompartmentIconCircle } from '@/components/CompartmentIconCircle';
+import { playSound } from '@/effects/sound';
 import { COMPARTMENTS } from '@/data/compartments';
 import { CompartmentId } from '@/domain/types';
 import {
@@ -43,11 +44,13 @@ export function InventoryHeader({
 
   const handleAddPress = () => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
+    playSound('tap');
     onAdd();
   };
 
   const handleBackPress = () => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
+    playSound('tap');
     onBack();
   };
 

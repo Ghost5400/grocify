@@ -2,7 +2,8 @@
 // Bottom sheet for the default reminder lead time (FR-R6) and this month's tally (FR-I7).
 
 import React from 'react';
-import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Modal, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { SoundToggle } from '@/components/SoundToggle';
 import { TextButton } from '@/components/TextButton';
 import { getMonthTally } from '@/domain/insights';
 import { ReminderChipGroup } from '@/features/add-item/ReminderChipGroup';
@@ -29,7 +30,10 @@ export function SettingsSheet({ visible, onClose }: SettingsSheetProps) {
           testID="settings-sheet"
         >
           <View style={styles.handle} />
-          <Text style={[typography.titleMd, styles.title]}>Your fridge</Text>
+          <View style={styles.titleRow}>
+            <Text style={[typography.titleMd, styles.title]}>Your fridge</Text>
+            {Platform.OS === 'web' && <SoundToggle />}
+          </View>
 
           <View style={styles.card}>
             <Text style={[typography.label, styles.label]}>This month</Text>
@@ -79,6 +83,12 @@ const styles = StyleSheet.create({
     borderRadius: radius.full,
     backgroundColor: colors.rim.shadow,
     alignSelf: 'center',
+  },
+  titleRow: {
+    minHeight: 44,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
   },
   title: {
     color: colors.ink.title,

@@ -65,3 +65,12 @@ This document tracks all design and technical decisions made during the build.
 - **Shelves size to the window:** food scales so the fridge fits without scrolling; a full shelf adds another shelf, and the door stays in view while scrolling.
 - **One big motion:** on first visit the closed door swings open about its hinge and becomes the panel. It respects reduced motion.
 - **Blue enamel body** reuses the welcome fridge colors (UIUX 3.2). Screens below 980 px keep the phone design.
+
+### Motion and sound (December 2026)
+The product owner asked for a playful fridge, which replaces the "calm motion, no extra animations" rule in UIUX 2 and 13.
+- **Food is alive:** it drops onto shelves, shivers near its date, slumps past it, and shows a face and a line of speech when noticed (`src/effects/LivingFood.tsx`). The mood always follows the real expiry status.
+- **Actions are scenes:** used up is eaten bite by bite, removed goes in the bin, added flies to its shelf, and clearing the last urgent item sets off confetti. The item is saved when its scene ends; asking twice does nothing extra.
+- **Brush strokes** (`src/effects/Brush.tsx`) paint a panel or compartment in with its color. They never block touches.
+- **Sounds are synthesised** in the browser with Web Audio (`sound.web.ts`), so there are no audio files. Native builds use haptics only (`sound.ts`). The speaker button mutes everything and is remembered.
+- **Reduced motion** removes every loop, scene, and wipe. Results are the same.
+- **Laptop:** the closed door carries draggable letter magnets and opens a crack on hover. The logo closes the fridge. `/` searches, `A` adds, `Esc` goes back.

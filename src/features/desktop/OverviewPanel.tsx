@@ -1,7 +1,7 @@
 // src/features/desktop/OverviewPanel.tsx
 // The door at rest: what to use first, what to clear out, and this month's tally.
 
-import React from 'react';
+import React, { useMemo } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import Animated, {
   FadeInRight,
@@ -11,10 +11,13 @@ import Animated, {
 } from 'react-native-reanimated';
 import { ItemImage } from '@/components/ItemImage';
 import { PrimaryButton } from '@/components/PrimaryButton';
+import { TextButton } from '@/components/TextButton';
 import { getAttention, getMonthTally, sortItems } from '@/domain/insights';
+import { getFridgeFoods, getRecipeMatches } from '@/domain/recipes';
 import { getStatus, getStatusLabel } from '@/domain/status';
 import { Item } from '@/domain/types';
 import { ReminderChipGroup } from '@/features/add-item/ReminderChipGroup';
+import { RecipeCard } from '@/features/recipes/RecipeCard';
 import { BrushUnderline } from '@/effects/Brush';
 import { SHIVER, SLUMP } from '@/effects/motions';
 import { playSound } from '@/effects/sound';
@@ -29,6 +32,8 @@ export interface OverviewPanelProps {
   onUsedUp: (item: Item) => void;
   onRemove: (item: Item) => void;
   onAdd: () => void;
+  /** Opens one recipe, or the whole list. */
+  onCook: (recipeId: string | null) => void;
 }
 
 export function OverviewPanel({
@@ -37,6 +42,7 @@ export function OverviewPanel({
   onUsedUp,
   onRemove,
   onAdd,
+  onCook,
 }: OverviewPanelProps) {
   const items = useFridgeStore((state) => state.items);
   const history = useFridgeStore((state) => state.history);
@@ -46,6 +52,7 @@ export function OverviewPanel({
   const { useFirst, expired } = getAttention(items);
   const { used, wasted } = getMonthTally(history);
   const next = sortItems(items, 'expiry')[0];
+  const recipes = useMemo(() => getRecipeMatches(getFridgeFoods(items)), [items]);
 
   // The door tray: settled facts and preferences sit at the bottom
   const tray = (
@@ -100,6 +107,24 @@ export function OverviewPanel({
                 {next.name} is up next. {getStatusLabel(next.expiryDate)}.
               </Text>
             )}
+          </View>
+        )}
+
+        {recipes.length > 0 && (
+          <View style={styles.section}>
+            <Text style={[typography.titleMd, styles.title]} accessibilityRole="header">
+              {useFirst.length > 0 ? 'Cook them up' : 'What to cook'}
+            </Text>
+            {recipes.slice(0, 2).map((match, index) => (
+              <RecipeCard key={match.recipe.id} match={match} index={index} onPress={onCook} />
+            ))}
+            <TextButton
+              testID="overview-recipes"
+              label={recipes.length > 2 ? `See all ${recipes.length} recipes` : 'Mix up something else'}
+              textStyle={typography.label}
+              color={colors.brand.forest}
+              onPress={() => onCook(null)}
+            />
           </View>
         )}
 

@@ -24,6 +24,7 @@ import { ScreenHeader } from '@/components/ScreenHeader';
 import { createCustomEntry, searchCatalog, toCustomName } from '@/data/catalog';
 import { COMPARTMENTS } from '@/data/compartments';
 import { foodKey, getStock } from '@/domain/insights';
+import { planNewExpiry } from '@/domain/shelfLife';
 import { CatalogEntry, CompartmentId } from '@/domain/types';
 import { CompartmentChipSelector } from '@/features/add-item/CompartmentChipSelector';
 import { playSound } from '@/effects/sound';
@@ -71,6 +72,7 @@ export default function ItemPickerScreen() {
   const setReminderDays = useDraftStore((state) => state.setReminderDays);
 
   const defaultReminderDays = useFridgeStore((state) => state.settings.defaultReminderDays);
+  const learnedShelfLife = useFridgeStore((state) => state.learnedShelfLife);
   const items = useFridgeStore((state) => state.items);
   const stock = useMemo(() => getStock(items), [items]);
   const searchRef = useRef<TextInput>(null);
@@ -102,7 +104,9 @@ export default function ItemPickerScreen() {
     playSound('note', 4);
     setCatalogEntry(entry);
     setQuantity(1);
-    setExpiryDate(null);
+    const learnedDays = learnedShelfLife[foodKey({ catalogId: entry.id, name: entry.name })];
+    const plan = planNewExpiry({ ...entry, catalogId: entry.id }, learnedDays);
+    setExpiryDate(plan.suggestion?.date ?? null);
     setReminderDays(defaultReminderDays);
 
     router.push('/add/details');

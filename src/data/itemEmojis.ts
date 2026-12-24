@@ -2,6 +2,7 @@
 // Central emoji dictionary and resolver for GROCIFY food items.
 
 import { CompartmentId } from '../domain/types';
+import { singular } from '../utils/words';
 
 export const ITEM_EMOJI_MAP: Record<string, string> = {
   // Freezer
@@ -25,6 +26,7 @@ export const ITEM_EMOJI_MAP: Record<string, string> = {
   'cereal': '🥣',
   'jam': '🍯',
   'orange-juice': '🧃',
+  'paneer': '🧀',
 
   // Veggies
   'tomato': '🍅',
@@ -37,6 +39,15 @@ export const ITEM_EMOJI_MAP: Record<string, string> = {
   'spinach': '🥗',
   'cauliflower': '🥦',
   'green-chilli': '🌶️',
+  'onion': '🧅',
+  'potato': '🥔',
+  'cabbage': '🥬',
+  'okra': '🫛',
+  'mushroom': '🍄',
+  'coriander': '🌿',
+  'ginger': '🫚',
+  'garlic': '🧄',
+  'lemon': '🍋',
 };
 
 // First match wins, so list dishes and forms (juice, sauce) before their ingredients.
@@ -79,6 +90,8 @@ const KEYWORD_EMOJIS: [string[], string][] = [
   [['garlic'], '🧄'],
   [['ginger'], '🫚'],
   [['mushroom'], '🍄'],
+  [['coriander', 'cilantro', 'mint', 'basil', 'herb'], '🌿'],
+  [['okra', 'bhindi'], '🫛'],
   [['avocado'], '🥑'],
   [['pineapple'], '🍍'],
   [['apple'], '🍎'],
@@ -93,12 +106,6 @@ const KEYWORD_EMOJIS: [string[], string][] = [
   [['peach'], '🍑'],
   [['pear'], '🍐'],
 ];
-
-function singular(word: string): string {
-  if (word.endsWith('ies')) return `${word.slice(0, -3)}y`;
-  if (word.endsWith('oes')) return word.slice(0, -2);
-  return word.endsWith('s') ? word.slice(0, -1) : word;
-}
 
 /**
  * Resolves a food item name or catalog ID to an emoji.

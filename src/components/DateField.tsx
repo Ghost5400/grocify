@@ -34,8 +34,16 @@ import {
 } from 'date-fns';
 import { CalendarDays, ChevronLeft, ChevronRight, X } from 'lucide-react-native';
 import { colors, radius, spacing, typography } from '@/theme/tokens';
-import { formatDateDisplay, formatDateShort, ISO_DATE_FORMAT } from '@/utils/date';
+import { formatDateDisplay, ISO_DATE_FORMAT } from '@/utils/date';
 import { EXPIRY_HELPER } from '@/utils/reminderCopy';
+
+const QUICK_PRESETS = [
+  { days: 1, label: 'Tomorrow' },
+  { days: 3, label: '+3 days' },
+  { days: 7, label: '+1 week' },
+  { days: 14, label: '+2 weeks' },
+  { days: 30, label: '+1 month' },
+];
 
 const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
 
@@ -48,8 +56,12 @@ export interface DateFieldProps {
   placeholder?: string;
   style?: StyleProp<ViewStyle>;
   testID?: string;
-  suggestedDays?: number;
-  suggestionLabel?: string;
+  /** Later dates cannot be picked. YYYY-MM-DD */
+  latestDate?: string | null;
+  /** Keep the label for screen readers only. */
+  hideLabel?: boolean;
+  /** Open the calendar as soon as the field appears. */
+  startOpen?: boolean;
 }
 
 export function DateField({
@@ -61,10 +73,11 @@ export function DateField({
   placeholder = 'DD / MM / YYYY',
   style,
   testID,
-  suggestedDays,
-  suggestionLabel = 'typical',
+  latestDate,
+  hideLabel = false,
+  startOpen = false,
 }: DateFieldProps) {
-  const [showPicker, setShowPicker] = useState(false);
+  const [showPicker, setShowPicker] = useState(startOpen);
   const [iosTempDate, setIosTempDate] = useState<Date>(
     value ? parseISO(value) : new Date()
   );
@@ -112,6 +125,9 @@ export function DateField({
   // Web calendar helpers
   const today = useMemo(() => startOfDay(new Date()), []);
 
+  const latest = useMemo(() => (latestDate ? parseISO(latestDate) : undefined), [latestDate]);
+  const presets = QUICK_PRESETS.filter(({ days }) => !latest || addDays(today, days) <= latest);
+
   const daysInMonth = useMemo(() => {
     const monthStart = startOfMonth(calendarMonth);
     const monthEnd = endOfMonth(calendarMonth);
@@ -139,7 +155,9 @@ export function DateField({
 
   return (
     <View style={[styles.wrapper, style]}>
-      {label ? <Text style={[styles.label, typography.label]}>{label}</Text> : null}
+      {label && !hideLabel ? (
+        <Text style={[styles.label, typography.label]}>{label}</Text>
+      ) : null}
 
       <Pressable
         testID={testID || 'date-field-trigger'}
@@ -168,23 +186,6 @@ export function DateField({
         </Text>
       </Pressable>
 
-      {/* One-tap suggestion; the user still confirms, since the pack may differ */}
-      {suggestedDays && !value ? (
-        <Pressable
-          testID="date-suggestion"
-          onPress={() => handleQuickPreset(suggestedDays)}
-          accessibilityRole="button"
-          style={styles.suggestion}
-        >
-          <Text style={[typography.label, styles.suggestionText]}>
-            Use {formatDateShort(format(addDays(today, suggestedDays), ISO_DATE_FORMAT))}
-          </Text>
-          <Text style={[typography.caption, styles.suggestionText]}>
-            {suggestedDays} {suggestedDays === 1 ? 'day' : 'days'}, {suggestionLabel}
-          </Text>
-        </Pressable>
-      ) : null}
-
       {/* Helper text or Error message */}
       <Text
         testID="date-field-helper"
@@ -205,6 +206,7 @@ export function DateField({
           mode="date"
           display="default"
           minimumDate={new Date()}
+          maximumDate={latest}
           onValueChange={handleAndroidValueChange}
           onDismiss={handleAndroidDismiss}
         />
@@ -241,6 +243,7 @@ export function DateField({
                 mode="date"
                 display="spinner"
                 minimumDate={new Date()}
+                maximumDate={latest}
                 onChange={(_event, date) => {
                   if (date) setIosTempDate(date);
                 }}
@@ -286,6 +289,10 @@ export function DateField({
                 </TouchableOpacity>
               </View>
 
+              {latestDate ? (
+                <Text style={[typography.caption, styles.limitNote]}>{helperText}</Text>
+              ) : null}
+
               {/* Quick Preset Chips */}
               <View style={styles.quickPresetsContainer}>
                 <Text style={styles.quickPresetsLabel}>Quick pick:</Text>
@@ -294,49 +301,16 @@ export function DateField({
                   showsHorizontalScrollIndicator={false}
                   contentContainerStyle={styles.quickPresetsRow}
                 >
-                  {suggestedDays ? (
+                  {presets.map((preset) => (
                     <TouchableOpacity
-                      onPress={() => handleQuickPreset(suggestedDays)}
-                      style={[styles.presetChip, styles.presetChipSuggested]}
+                      key={preset.days}
+                      onPress={() => handleQuickPreset(preset.days)}
+                      style={styles.presetChip}
                       accessibilityRole="button"
                     >
-                      <Text style={styles.presetChipTextSuggested}>
-                        ⭐ Suggested ({suggestedDays}d)
-                      </Text>
+                      <Text style={styles.presetChipText}>{preset.label}</Text>
                     </TouchableOpacity>
-                  ) : null}
-
-                  <TouchableOpacity
-                    onPress={() => handleQuickPreset(3)}
-                    style={styles.presetChip}
-                    accessibilityRole="button"
-                  >
-                    <Text style={styles.presetChipText}>+3 days</Text>
-                  </TouchableOpacity>
-
-                  <TouchableOpacity
-                    onPress={() => handleQuickPreset(7)}
-                    style={styles.presetChip}
-                    accessibilityRole="button"
-                  >
-                    <Text style={styles.presetChipText}>+1 week</Text>
-                  </TouchableOpacity>
-
-                  <TouchableOpacity
-                    onPress={() => handleQuickPreset(14)}
-                    style={styles.presetChip}
-                    accessibilityRole="button"
-                  >
-                    <Text style={styles.presetChipText}>+2 weeks</Text>
-                  </TouchableOpacity>
-
-                  <TouchableOpacity
-                    onPress={() => handleQuickPreset(30)}
-                    style={styles.presetChip}
-                    accessibilityRole="button"
-                  >
-                    <Text style={styles.presetChipText}>+1 month</Text>
-                  </TouchableOpacity>
+                  ))}
                 </ScrollView>
               </View>
 
@@ -382,7 +356,8 @@ export function DateField({
 
                 {daysInMonth.map((day) => {
                   const dayStart = startOfDay(day);
-                  const isPast = isBefore(dayStart, today);
+                  const isBlocked =
+                    isBefore(dayStart, today) || Boolean(latest && dayStart > latest);
                   const isChosen =
                     selectedWebDate && isSameDay(dayStart, selectedWebDate);
                   const isTodayDate = isToday(dayStart);
@@ -390,13 +365,13 @@ export function DateField({
                   return (
                     <View key={day.toISOString()} style={styles.dayCellWrapper}>
                       <TouchableOpacity
-                        disabled={isPast}
+                        disabled={isBlocked}
                         onPress={() => handleSelectWebDate(dayStart)}
                         style={[
                           styles.dayButton,
                           isTodayDate && styles.dayButtonToday,
                           isChosen && styles.dayButtonChosen,
-                          isPast && styles.dayButtonPast,
+                          isBlocked && styles.dayButtonPast,
                         ]}
                         accessibilityRole="button"
                         accessibilityLabel={format(day, 'd MMMM yyyy')}
@@ -405,7 +380,7 @@ export function DateField({
                           style={[
                             styles.dayButtonText,
                             isChosen && styles.dayButtonTextChosen,
-                            isPast && styles.dayButtonTextPast,
+                            isBlocked && styles.dayButtonTextPast,
                             isTodayDate && !isChosen && styles.dayButtonTextToday,
                           ]}
                         >
@@ -436,23 +411,9 @@ export function DateField({
 }
 
 const styles = StyleSheet.create({
-  suggestion: {
-    minHeight: 44,
-    marginTop: spacing.sm,
-    paddingHorizontal: spacing.lg,
-    borderRadius: radius.full,
-    borderWidth: 1.5,
-    borderColor: colors.field.border,
-    backgroundColor: colors.field.bg,
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    alignItems: 'center',
-    alignContent: 'center',
-    justifyContent: 'center',
-    columnGap: spacing.sm,
-  },
-  suggestionText: {
-    color: colors.ink.title,
+  limitNote: {
+    color: colors.ink.helper,
+    marginBottom: spacing.md,
   },
   wrapper: {
     width: '100%',
@@ -600,19 +561,10 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: colors.field.border,
   },
-  presetChipSuggested: {
-    backgroundColor: '#DDEBD6',
-    borderColor: colors.brand.forest,
-  },
   presetChipText: {
     fontSize: 13,
     fontWeight: '600',
     color: colors.ink.title,
-  },
-  presetChipTextSuggested: {
-    fontSize: 13,
-    fontWeight: '700',
-    color: colors.brand.forest,
   },
   monthNavRow: {
     flexDirection: 'row',

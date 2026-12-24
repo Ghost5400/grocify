@@ -53,7 +53,7 @@ This document tracks all design and technical decisions made during the build.
 - **"Use first" bar:** One line above the fridge naming the item to use next. Expired items are kept separate so the app never suggests eating them. Reuses the status colors.
 - **Compartment badge (FR-F4):** Shows a count beside the `alert-circle`, so urgency is not conveyed by color alone.
 - **Custom items (FR-P3):** The search box doubles as the name field. Without a locked compartment, search covers the whole catalog.
-- **Suggested expiry (FR-A7) is one tap, not prefilled:** The date on the pack may differ, so the user confirms it. The last chosen shelf life per food replaces the catalog default.
+- **Suggested expiry (FR-A7):** Superseded, see "Shelf life and recipes" below.
 - **Duplicates:** Adding the same food with the same date tops up the existing entry. The picker and details screens show what is already in stock.
 - **Used vs. wasted (FR-I7):** "Used it up" logs *used* and can be undone. Removing an expired item logs *wasted*. Removing a fresh item logs nothing, since it is usually a correction.
 - **Sorting (FR-I5) and default reminder (FR-R6):** A sort toggle in the inventory and a settings sheet on the fridge screen. New icons: `settings-2`, `arrow-up-down`, `utensils`, `undo-2`.
@@ -74,3 +74,10 @@ The product owner asked for a playful fridge, which replaces the "calm motion, n
 - **Sounds are synthesised** in the browser with Web Audio (`sound.web.ts`), so there are no audio files. Native builds use haptics only (`sound.ts`). The speaker button mutes everything and is remembered.
 - **Reduced motion** removes every loop, scene, and wipe. Results are the same.
 - **Laptop:** the closed door carries draggable letter magnets and opens a crack on hover. The logo closes the fridge. `/` searches, `A` adds, `Esc` goes back.
+
+### Shelf life and recipes (December 2026)
+- **The suggested date is preselected** (`ExpiryField`), based on the type of food, with "Custom date" as the option under it.
+- **Fresh foods cannot be dated past their shelf life** (`isFresh` in the catalog: every veggie, plus milk, curd, and bread). A custom date may only be earlier. When editing, the limit counts from the day the item was added, so a date can never be extended. Items saved earlier with a later date keep it, but it cannot grow. Packed and frozen foods stay free, since the pack has a printed date; for those, the last choice is suggested next time.
+- **Milk and bread went from 5 to 7 days and curd from 7 to 10,** because the number is now a hard limit and normal pack dates must fit.
+- **Recipes are built in** (`src/data/recipes.ts`), so they work offline. Dishes that use expiring food come first, one per expiring food. Expired food is never cooked with, and egg and chicken dishes only show to people who keep those.
+- **Mixes** (`src/data/mixes.ts`) are dishes with a pool of foods. The app works out every combination the fridge allows, and the pan deals them out one toss at a time.

@@ -25,6 +25,7 @@ export const ITEM_IMAGE_MAP: Record<string, number | null> = {
   'cereal': null,
   'jam': null,
   'orange-juice': null,
+  'paneer': null,
 
   // Veggies
   'tomato': null,
@@ -37,6 +38,15 @@ export const ITEM_IMAGE_MAP: Record<string, number | null> = {
   'spinach': null,
   'cauliflower': null,
   'green-chilli': null,
+  'onion': null,
+  'potato': null,
+  'cabbage': null,
+  'okra': null,
+  'mushroom': null,
+  'coriander': null,
+  'ginger': null,
+  'garlic': null,
+  'lemon': null,
 };
 
 export function getItemImageSource(key: string): number | null {

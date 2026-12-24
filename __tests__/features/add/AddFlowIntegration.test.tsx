@@ -83,9 +83,12 @@ describe('Add Flow Integration Test', () => {
       expect(useDraftStore.getState().quantity).toBe(3);
     });
 
-    // Continue should still be disabled because expiryDate is null
+    // Picking a tomato already filled in how long tomatoes keep
+    expect(useDraftStore.getState().expiryDate).toBe(
+      format(addDays(new Date(), 7), ISO_DATE_FORMAT)
+    );
     const continueBtn = screen.getByTestId('details-continue-btn');
-    expect(continueBtn.props.accessibilityState?.disabled).toBe(true);
+    expect(continueBtn.props.accessibilityState?.disabled).toBe(false);
 
     // Set a valid future expiry date via store (wrapped in act so React flushes updates)
     await act(async () => {

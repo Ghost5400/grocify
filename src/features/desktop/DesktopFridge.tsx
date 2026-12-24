@@ -54,6 +54,7 @@ import { gradient } from './gradient';
 import { ItemPanel } from './ItemPanel';
 import { Mouse } from './Mouse';
 import { OverviewPanel } from './OverviewPanel';
+import { RecipePanel } from './RecipePanel';
 import { Mist } from '@/effects/Weather';
 import { NO_OUTLINE, webState } from './webState';
 
@@ -70,20 +71,27 @@ const PEEK = 0.05; // how far the door cracks open on hover
 const UNDO_MS = 6000;
 
 type Panel =
-  { mode: 'overview' } | { mode: 'item'; id: string } | { mode: 'add'; compartment: CompartmentId };
+  | { mode: 'overview' }
+  | { mode: 'item'; id: string }
+  | { mode: 'add'; compartment: CompartmentId }
+  | { mode: 'recipes'; foodId: string | null; recipeId: string | null };
 
 const OVERVIEW: Panel = { mode: 'overview' };
+const START_PANELS: Record<'add' | 'recipes', Panel> = {
+  add: { mode: 'add', compartment: 'veggies' },
+  recipes: { mode: 'recipes', foodId: null, recipeId: null },
+};
 
 export interface DesktopFridgeProps {
   /** Start with the door shut, for the first visit. */
   startClosed?: boolean;
-  startAdding?: boolean;
+  startPanel?: 'add' | 'recipes';
   onOpened?: () => void;
 }
 
 export function DesktopFridge({
   startClosed = false,
-  startAdding = false,
+  startPanel,
   onOpened,
 }: DesktopFridgeProps) {
   const { width, height } = useWindowDimensions();
@@ -94,9 +102,7 @@ export function DesktopFridge({
   const [phase, setPhase] = useState<'closed' | 'opening' | 'open' | 'closing'>(
     startClosed ? 'closed' : 'open'
   );
-  const [panel, setPanel] = useState<Panel>(
-    startAdding ? { mode: 'add', compartment: 'veggies' } : OVERVIEW
-  );
+  const [panel, setPanel] = useState<Panel>(startPanel ? START_PANELS[startPanel] : OVERVIEW);
   const searchRef = useRef<TextInput>(null);
   const [query, setQuery] = useState('');
   const [searchFocused, setSearchFocused] = useState(false);
@@ -149,6 +155,8 @@ export function DesktopFridge({
   );
   const showItem = (item: Item) =>
     showPanel({ mode: 'item', id: item.id }, compartmentTheme[item.compartment].accent);
+  const showRecipes = (foodId: string | null, recipeId: string | null) =>
+    showPanel({ mode: 'recipes', foodId, recipeId }, '#E9A82A');
   const selectedItem = panel.mode === 'item' ? items.find((item) => item.id === panel.id) : null;
 
   const text = query.trim().toLowerCase();
@@ -461,6 +469,12 @@ export function DesktopFridge({
                       onClose={showOverview}
                       onAdded={showOverview}
                     />
+                  ) : panel.mode === 'recipes' ? (
+                    <RecipePanel
+                      initialFoodId={panel.foodId}
+                      initialRecipeId={panel.recipeId}
+                      onClose={showOverview}
+                    />
                   ) : selectedItem ? (
                     <ItemPanel
                       key={selectedItem.id}
@@ -468,6 +482,7 @@ export function DesktopFridge({
                       onClose={showOverview}
                       onUsedUp={handleUsedUp}
                       onRemove={setRemoving}
+                      onCook={(foodId) => showRecipes(foodId, null)}
                     />
                   ) : (
                     <OverviewPanel
@@ -476,6 +491,7 @@ export function DesktopFridge({
                       onUsedUp={handleUsedUp}
                       onRemove={setRemoving}
                       onAdd={() => startAdd('veggies')}
+                      onCook={(recipeId) => showRecipes(null, recipeId)}
                     />
                   )}
                 </Animated.View>

@@ -1,6 +1,6 @@
 // src/domain/insights.ts
 // Pure logic that turns the raw item list into advice: what to use first,
-// what is already in stock, how long an item usually lasts, and monthly waste.
+// what is already in stock, and monthly waste.
 
 import { isSameMonth, parseISO } from 'date-fns';
 import { daysLeft, getStatus } from './status';
@@ -59,21 +59,6 @@ export function sortItems(items: Item[], mode: SortMode): Item[] {
           : a.expiryDate.localeCompare(b.expiryDate);
     return primary || a.expiryDate.localeCompare(b.expiryDate) || a.id.localeCompare(b.id);
   });
-}
-
-export interface ShelfLifeSuggestion {
-  days: number;
-  label: string;
-}
-
-/** Prefers what the user chose last time over the catalog's typical shelf life. */
-export function suggestShelfLife(
-  learnedDays: number | undefined,
-  catalogDays: number | undefined
-): ShelfLifeSuggestion | null {
-  if (learnedDays) return { days: learnedDays, label: 'same as last time' };
-  if (catalogDays) return { days: catalogDays, label: 'typical' };
-  return null;
 }
 
 /** The existing entry a new item should top up: same food, place, and date. */

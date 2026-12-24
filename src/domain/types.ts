@@ -41,6 +41,8 @@ export interface CatalogEntry {
   compartment: CompartmentId;
   imageKey: string;
   defaultShelfLifeDays?: number; // used for suggested expiry (P1)
+  /** Spoils on its own schedule, so its date can never be later than the shelf life. */
+  isFresh?: boolean;
 }
 
 export interface CompartmentInfo {
@@ -55,4 +57,16 @@ export interface CompartmentSummary {
   count: number;
   expiringSoonCount: number;
   expiredCount: number;
+}
+
+export interface Recipe {
+  id: string;
+  name: string;
+  emoji: string;
+  style: 'Indian' | 'Global';
+  minutes: number;
+  uses: Record<string, string>; // main foods: catalog id -> amount
+  extras?: Record<string, string>; // good to add when at hand, never counted as missing
+  basics: string[]; // cupboard staples
+  steps: string[];
 }

@@ -15,6 +15,8 @@ GROCIFY is a minimal, offline-first mobile application that transforms your smar
   - 📦 **Packed & Miscellaneous** (Warm Beige `#E4DACB` / `#B58E62`): Dairy, jars, bread, eggs, staples.
   - 🥦 **Veggies** (Crisp Garden Green `#D3E2C9` / `#4F9565`): Fresh vegetables, herbs, and produce.
 - **Intuitive Add Flow:** 3-column illustrated item picker, quantity stepper (1–99), calendar date picker, and confirmation review card with customizable expiry reminder lead times (1 day, 2 days, 3 days, 1 week).
+- **Suggested Expiry Dates:** Every food starts with its own typical shelf life, with a custom date as an option. Fresh food can never be dated past what it can last.
+- **Recipes for What You Have:** Around 100 built-in Indian and global recipes, plus mixes generated from your fridge, led by whatever expires first.
 - **Compartment Inventory:** Sorts items automatically by soonest expiry first, with swipe-to-delete gestures, interactive item edit sheet, and safe deletion confirmation.
 - **Automated Local Reminders:** Proactive local push notifications scheduled at 09:00 AM on reminder dates, with Android notification channels, iOS 60-notification reconciliation on startup, and deep linking directly into the relevant compartment.
 - **Privacy & Offline First:** Zero external network dependencies, no telemetry or account tracking; all data persists locally on the device using AsyncStorage.

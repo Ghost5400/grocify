@@ -5,7 +5,6 @@ import {
   getMonthTally,
   getStock,
   sortItems,
-  suggestShelfLife,
 } from '@/domain/insights';
 import { Item } from '@/domain/types';
 
@@ -81,12 +80,6 @@ describe('insights', () => {
     expect(names('name')).toBe('ABC');
     expect(names('added')).toBe('ACB');
     expect(items.map((i) => i.name).join('')).toBe('BAC');
-  });
-
-  it('prefers the learned shelf life over the catalog one', () => {
-    expect(suggestShelfLife(4, 7)?.days).toBe(4);
-    expect(suggestShelfLife(undefined, 7)?.days).toBe(7);
-    expect(suggestShelfLife(undefined, undefined)).toBeNull();
   });
 
   it('tallies only the current month', () => {

@@ -23,6 +23,7 @@ import { getSampleItems } from '@/data/sampleData';
 import { getAttention } from '@/domain/insights';
 import { CompartmentId } from '@/domain/types';
 import { DesktopFridge } from '@/features/desktop/DesktopFridge';
+import { CookBar } from '@/features/recipes/CookBar';
 import { SettingsSheet } from '@/features/settings/SettingsSheet';
 import { useIsWide } from '@/hooks/useIsWide';
 import {
@@ -34,7 +35,8 @@ import { colors, elevation, radius, spacing } from '@/theme/tokens';
 
 export default function FridgeRoute() {
   const { panel } = useLocalSearchParams<{ panel?: string }>();
-  return useIsWide() ? <DesktopFridge startAdding={panel === 'add'} /> : <FridgeScreen />;
+  const startPanel = panel === 'add' || panel === 'recipes' ? panel : undefined;
+  return useIsWide() ? <DesktopFridge startPanel={startPanel} /> : <FridgeScreen />;
 }
 
 function FridgeScreen() {
@@ -154,6 +156,7 @@ function FridgeScreen() {
         </Animated.View>
 
         <UseFirstBar attention={getAttention(items)} onOpen={handleOpenCompartment} />
+        <CookBar items={items} onOpen={() => router.push('/recipes')} />
 
         {/* Outer Fridge Frame with 6 pt Silver Rim */}
         <Animated.View

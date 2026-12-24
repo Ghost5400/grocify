@@ -159,6 +159,7 @@ function AppShell() {
     if (!isReady || !isWide) return;
     if (section === 'add') router.replace('/fridge?panel=add');
     if (section === 'compartment') router.replace('/fridge');
+    if (section === 'recipes') router.replace('/fridge?panel=recipes');
   }, [isReady, isWide, section, router]);
 
   if (!isReady) {
@@ -180,6 +181,10 @@ function AppShell() {
           <Stack.Screen name="fridge" options={{ animation: 'fade', animationDuration: 300 }} />
           <Stack.Screen
             name="compartment/[id]"
+            options={{ animation: 'slide_from_right', animationDuration: 260 }}
+          />
+          <Stack.Screen
+            name="recipes"
             options={{ animation: 'slide_from_right', animationDuration: 260 }}
           />
           <Stack.Screen

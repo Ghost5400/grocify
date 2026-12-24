@@ -75,20 +75,35 @@ describe('DesktopFridge', () => {
     expect(screen.getByText('Use these first')).toBeTruthy();
   });
 
-  it('adds a suggested item to the compartment whose Add button was used', async () => {
+  it('adds an item with its suggested date to the compartment whose Add button was used', async () => {
     await render(<DesktopFridge />);
     await press('desktop-add-freezer');
     await press('add-panel-ice-cream');
-    expect(screen.getByTestId('add-panel-save').props.accessibilityState?.disabled).toBe(true);
-    await press('date-suggestion');
     await press('add-panel-save');
     await waitFor(() =>
-      expect(store().items.find((i) => i.catalogId === 'ice-cream')?.compartment).toBe('freezer')
+      expect(store().items.find((i) => i.catalogId === 'ice-cream')).toMatchObject({
+        compartment: 'freezer',
+        expiryDate: format(addDays(new Date(), 90), ISO_DATE_FORMAT),
+      })
     );
   });
 
+  it('cooks from the door, from the list, and from an item', async () => {
+    await render(<DesktopFridge />);
+    await press('overview-recipes');
+    expect(screen.getByText('What to cook')).toBeTruthy();
+    await press('recipe-tomato-soup');
+    expect(screen.getByTestId('recipe-detail')).toBeTruthy();
+    await press('recipe-back');
+    expect(screen.queryByTestId('recipe-detail')).toBeNull();
+    await press('panel-close');
+    await press('shelf-tag-tomato');
+    await press('panel-cook');
+    expect(screen.getByTestId('recipe-food-tomato')).toBeTruthy();
+  });
+
   it('adds a custom item typed into the search', async () => {
-    await render(<DesktopFridge startAdding />);
+    await render(<DesktopFridge startPanel="add" />);
     await act(async () => {
       fireEvent.changeText(screen.getByTestId('add-panel-search'), 'dragon fruit');
     });

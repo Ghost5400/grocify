@@ -4,11 +4,13 @@ import { ScrollView, StyleSheet, View } from 'react-native';
 import { PrimaryButton } from '@/components/PrimaryButton';
 import { StatusBadge } from '@/components/StatusBadge';
 import { TextButton } from '@/components/TextButton';
+import { getCookableFood } from '@/domain/recipes';
+import { planItemExpiry } from '@/domain/shelfLife';
 import { Item } from '@/domain/types';
 import { LivingFood } from '@/effects/LivingFood';
 import { playSound } from '@/effects/sound';
 import { useFridgeStore } from '@/store/fridgeStore';
-import { colors, compartmentTheme, spacing } from '@/theme/tokens';
+import { colors, compartmentTheme, radius, spacing } from '@/theme/tokens';
 import { Food } from './Food';
 import { isComplete, ItemFields, ItemFieldValues } from './ItemFields';
 import { PanelHeader } from './PanelHeader';
@@ -18,16 +20,21 @@ export interface ItemPanelProps {
   onClose: () => void;
   onUsedUp: (item: Item) => void;
   onRemove: (item: Item) => void;
+  onCook: (foodId: string) => void;
 }
 
 /** Mount with key={item.id} so switching items starts from that item's values. */
-export function ItemPanel({ item, onClose, onUsedUp, onRemove }: ItemPanelProps) {
+export function ItemPanel({ item, onClose, onUsedUp, onRemove, onCook }: ItemPanelProps) {
   const updateItem = useFridgeStore((state) => state.updateItem);
   const [values, setValues] = useState<ItemFieldValues>({
     quantity: item.quantity,
     expiryDate: item.expiryDate,
     reminderDays: item.reminderDays,
   });
+
+  const plan = planItemExpiry(item);
+  const items = useFridgeStore((state) => state.items);
+  const cookableFood = getCookableFood(item, items);
 
   const handleSave = async () => {
     playSound('save');
@@ -49,14 +56,23 @@ export function ItemPanel({ item, onClose, onUsedUp, onRemove }: ItemPanelProps)
         </LivingFood>
         <StatusBadge expiryDate={values.expiryDate} reminderDays={values.reminderDays} />
       </View>
-      <ItemFields values={values} onChange={setValues} />
+      <ItemFields foodName={item.name} values={values} onChange={setValues} plan={plan} />
       <PrimaryButton
         testID="panel-save"
         label="Save"
         variant="check"
-        disabled={!isComplete(values)}
+        disabled={!isComplete(values, plan)}
         onPress={handleSave}
       />
+      {cookableFood && (
+        <TextButton
+          testID="panel-cook"
+          label={`Cook with ${item.name.toLowerCase()}`}
+          color={colors.status.expiringSoon.fg}
+          style={styles.cook}
+          onPress={() => onCook(cookableFood)}
+        />
+      )}
       <View style={styles.secondary}>
         <TextButton
           testID="panel-used-up"
@@ -85,6 +101,11 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: spacing.md,
+  },
+  cook: {
+    minHeight: 48,
+    borderRadius: radius.full,
+    backgroundColor: colors.status.expiringSoon.bg,
   },
   secondary: {
     flexDirection: 'row',

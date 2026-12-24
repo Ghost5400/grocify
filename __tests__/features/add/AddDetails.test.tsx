@@ -111,22 +111,23 @@ describe('DetailsScreen', () => {
     });
   });
 
-  it('fills the date from the one-tap suggestion', async () => {
-    useDraftStore.getState().setCatalogEntry({
-      id: 'milk',
-      name: 'Milk',
-      compartment: 'packed',
-      imageKey: 'milk',
-      defaultShelfLifeDays: 5,
-    });
+  it('fills the date from the suggestion', async () => {
     await render(<DetailsScreen />);
     fireEvent.press(screen.getByTestId('date-suggestion'));
     await waitFor(() => {
       expect(useDraftStore.getState().expiryDate).toBe(
-        format(addDays(new Date(), 5), ISO_DATE_FORMAT)
+        format(addDays(new Date(), 7), ISO_DATE_FORMAT)
       );
-      expect(screen.queryByTestId('date-suggestion')).toBeNull();
     });
+  });
+
+  it('does not let fresh food be dated past its shelf life', async () => {
+    useDraftStore.getState().setExpiryDate(format(addDays(new Date(), 8), ISO_DATE_FORMAT));
+    await render(<DetailsScreen />);
+    expect(screen.getByText(/or sooner/)).toBeTruthy();
+    expect(screen.getByTestId('details-continue-btn').props.accessibilityState?.disabled).toBe(
+      true
+    );
   });
 
   it('returns to the picker when opened without a draft', async () => {

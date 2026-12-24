@@ -13,12 +13,12 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
-import { Trash2, Utensils, X } from 'lucide-react-native';
-import { isBefore, parseISO, startOfDay } from 'date-fns';
-import { DateField } from '@/components/DateField';
+import { ChefHat, Trash2, Utensils, X } from 'lucide-react-native';
+import { ExpiryField } from '@/components/ExpiryField';
 import { ItemImage } from '@/components/ItemImage';
 import { PrimaryButton } from '@/components/PrimaryButton';
 import { QuantityStepper } from '@/components/QuantityStepper';
+import { getExpiryError, planItemExpiry } from '@/domain/shelfLife';
 import { Item } from '@/domain/types';
 import { ReminderChipGroup } from '@/features/add-item/ReminderChipGroup';
 import {
@@ -37,6 +37,8 @@ export interface EditItemSheetProps {
   onSave: (patch: { quantity: number; expiryDate: string; reminderDays: number }) => void;
   onDelete: () => void;
   onUsedUp?: () => void;
+  /** Left out when there is no recipe for this item. */
+  onCook?: () => void;
   onClose: () => void;
 }
 
@@ -46,6 +48,7 @@ export function EditItemSheet({
   onSave,
   onDelete,
   onUsedUp,
+  onCook,
   onClose,
 }: EditItemSheetProps) {
   const [quantity, setQuantity] = useState(item?.quantity ?? 1);
@@ -64,11 +67,9 @@ export function EditItemSheet({
 
   const theme = compartmentTheme[item.compartment];
 
-  // Validation: Expiry date required and must not be in the past
-  const isPastDate = expiryDate
-    ? isBefore(startOfDay(parseISO(expiryDate)), startOfDay(new Date()))
-    : false;
-  const isValidDate = Boolean(expiryDate) && !isPastDate;
+  // An expiry date is required, not in the past, and not past what fresh food can last
+  const plan = planItemExpiry(item);
+  const isValidDate = Boolean(expiryDate) && !getExpiryError(expiryDate, plan.latestDate);
 
   const handleSave = () => {
     if (isValidDate) {
@@ -147,12 +148,12 @@ export function EditItemSheet({
 
                 {/* Expiry Date */}
                 <View style={styles.dateWrapper}>
-                  <DateField
+                  <ExpiryField
+                    key={item.id}
+                    foodName={item.name}
                     value={expiryDate}
                     onChange={setExpiryDate}
-                    label="Expiry date"
-                    placeholder="DD / MM / YYYY"
-                    error={isPastDate ? 'Pick today or a later date' : false}
+                    plan={plan}
                   />
                 </View>
               </View>
@@ -171,6 +172,20 @@ export function EditItemSheet({
                   disabled={!isValidDate}
                   onPress={handleSave}
                 />
+
+                {onCook && (
+                  <TouchableOpacity
+                    testID="edit-sheet-cook-btn"
+                    onPress={onCook}
+                    accessibilityRole="button"
+                    style={styles.cookButton}
+                  >
+                    <ChefHat size={20} color={colors.status.expiringSoon.fg} strokeWidth={2.2} />
+                    <Text style={[typography.button, styles.cookText]}>
+                      Cook with {item.name.toLowerCase()}
+                    </Text>
+                  </TouchableOpacity>
+                )}
 
                 <View style={styles.secondaryRow}>
                   {onUsedUp && (
@@ -313,6 +328,19 @@ const styles = StyleSheet.create({
   actions: {
     width: '100%',
     gap: spacing.md,
+  },
+  cookButton: {
+    minHeight: 48,
+    borderRadius: radius.full,
+    backgroundColor: colors.status.expiringSoon.bg,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: spacing.sm,
+  },
+  cookText: {
+    fontSize: 16,
+    color: colors.status.expiringSoon.fg,
   },
   secondaryRow: {
     flexDirection: 'row',

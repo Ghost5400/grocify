@@ -17,6 +17,7 @@ import { EmptyState } from '@/components/EmptyState';
 import { FridgeFrame } from '@/components/FridgeFrame';
 import { LightStrip } from '@/components/LightStrip';
 import { sortItems } from '@/domain/insights';
+import { getCookableFood } from '@/domain/recipes';
 import { CompartmentId, Item, SortMode } from '@/domain/types';
 import {
   DeleteConfirmSheet,
@@ -146,6 +147,12 @@ export default function CompartmentInventoryScreen() {
     setDeletingItem(null);
     await toss(deletingItem);
   }, [deletingItem, toss]);
+
+  const cookableFood = editingItem && getCookableFood(editingItem, allItems);
+  const handleCook = () => {
+    setEditingItem(null);
+    router.push({ pathname: '/recipes', params: { food: cookableFood ?? undefined } });
+  };
 
   const getItemLayout = useCallback(
     (_data: ArrayLike<Item> | null | undefined, index: number) => ({
@@ -280,6 +287,7 @@ export default function CompartmentInventoryScreen() {
         onSave={handleSaveEdit}
         onDelete={handleDeleteFromEdit}
         onUsedUp={handleUsedUp}
+        onCook={cookableFood ? handleCook : undefined}
         onClose={() => setEditingItem(null)}
       />
 

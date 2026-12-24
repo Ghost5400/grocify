@@ -10,7 +10,8 @@ import { PrimaryButton } from '@/components/PrimaryButton';
 import { TextButton } from '@/components/TextButton';
 import { createCustomEntry, searchCatalog, toCustomName } from '@/data/catalog';
 import { COMPARTMENTS } from '@/data/compartments';
-import { foodKey, getStock, suggestShelfLife } from '@/domain/insights';
+import { foodKey, getStock } from '@/domain/insights';
+import { planNewExpiry } from '@/domain/shelfLife';
 import { CatalogEntry, CompartmentId } from '@/domain/types';
 import { FLOAT } from '@/effects/motions';
 import { playSound } from '@/effects/sound';
@@ -185,9 +186,10 @@ function AddDetails({ entry, onBack, onClose, onAdded }: AddDetailsProps) {
 
   const key = foodKey({ catalogId: entry.id, name: entry.name });
   const have = getStock(items).get(key);
+  const [plan] = useState(() => planNewExpiry({ ...entry, catalogId: entry.id }, learned[key]));
   const [values, setValues] = useState<ItemFieldValues>({
     quantity: 1,
-    expiryDate: '',
+    expiryDate: plan.suggestion?.date ?? '',
     reminderDays: defaultReminderDays,
   });
 
@@ -236,16 +238,12 @@ function AddDetails({ entry, onBack, onClose, onAdded }: AddDetailsProps) {
             : ''}
         </Text>
       </View>
-      <ItemFields
-        values={values}
-        onChange={setValues}
-        suggestion={suggestShelfLife(learned[key], entry.defaultShelfLifeDays)}
-      />
+      <ItemFields foodName={entry.name} values={values} onChange={setValues} plan={plan} />
       <PrimaryButton
         testID="add-panel-save"
         label="Add to fridge"
         variant="check"
-        disabled={!isComplete(values)}
+        disabled={!isComplete(values, plan)}
         onPress={handleAdd}
       />
       <TextButton label="Choose something else" onPress={onBack} />

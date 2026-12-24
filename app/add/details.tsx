@@ -12,8 +12,7 @@ import {
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Animated, { FadeIn, FadeInDown, FadeInUp } from 'react-native-reanimated';
-import { isBefore, parseISO, startOfDay } from 'date-fns';
-import { DateField } from '@/components/DateField';
+import { ExpiryField } from '@/components/ExpiryField';
 import { FridgeFrame } from '@/components/FridgeFrame';
 import { ItemShowcaseCavity } from '@/components/common/ItemShowcaseCavity';
 import { NamePill } from '@/components/NamePill';
@@ -21,7 +20,8 @@ import { PrimaryButton } from '@/components/PrimaryButton';
 import { QuantityStepper } from '@/components/QuantityStepper';
 import { ScreenHeader } from '@/components/ScreenHeader';
 import { COMPARTMENTS } from '@/data/compartments';
-import { foodKey, getStock, suggestShelfLife } from '@/domain/insights';
+import { foodKey, getStock } from '@/domain/insights';
+import { getExpiryError, planNewExpiry } from '@/domain/shelfLife';
 import { useGoBack } from '@/hooks/useGoBack';
 import { useDraftStore } from '@/store/draftStore';
 import { useFridgeStore } from '@/store/fridgeStore';
@@ -56,9 +56,9 @@ export default function DetailsScreen() {
   const learnedShelfLife = useFridgeStore((state) => state.learnedShelfLife);
   const key = foodKey({ catalogId: catalogEntry?.id, name: itemName });
   const stock = getStock(items).get(key);
-  const suggestion = suggestShelfLife(
-    learnedShelfLife[key],
-    catalogEntry?.defaultShelfLifeDays
+  const plan = planNewExpiry(
+    { catalogId: catalogEntry?.id, name: itemName, compartment },
+    learnedShelfLife[key]
   );
 
   // The draft lives in memory and is cleared on save: after a page refresh, or on
@@ -70,11 +70,8 @@ export default function DetailsScreen() {
     }, [hasDraft, router])
   );
 
-  // Validation: Expiry date required and must not be in the past
-  const isPastDate = expiryDate
-    ? isBefore(startOfDay(parseISO(expiryDate)), startOfDay(new Date()))
-    : false;
-  const isValidDate = Boolean(expiryDate) && !isPastDate;
+  // An expiry date is required, not in the past, and not past what fresh food can last
+  const isValidDate = Boolean(expiryDate) && !getExpiryError(expiryDate ?? '', plan.latestDate);
 
   const handleContinue = () => {
     if (isValidDate) {
@@ -174,14 +171,11 @@ export default function DetailsScreen() {
 
               {/* Expiry Date Field */}
               <View style={styles.dateFieldWrapper}>
-                <DateField
-                  value={expiryDate || undefined}
+                <ExpiryField
+                  foodName={itemName}
+                  value={expiryDate ?? ''}
                   onChange={setExpiryDate}
-                  label="Expiry date"
-                  placeholder="DD / MM / YYYY"
-                  error={isPastDate ? 'Pick today or a later date' : false}
-                  suggestedDays={suggestion?.days}
-                  suggestionLabel={suggestion?.label}
+                  plan={plan}
                 />
               </View>
             </Animated.View>

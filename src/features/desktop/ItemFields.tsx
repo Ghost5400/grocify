@@ -3,12 +3,11 @@
 
 import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
-import { DateField } from '@/components/DateField';
+import { ExpiryField } from '@/components/ExpiryField';
 import { QuantityStepper } from '@/components/QuantityStepper';
-import { ShelfLifeSuggestion } from '@/domain/insights';
+import { ExpiryPlan, getExpiryError } from '@/domain/shelfLife';
 import { ReminderChipGroup } from '@/features/add-item/ReminderChipGroup';
 import { colors, spacing, typography } from '@/theme/tokens';
-import { isDateInPast } from '@/utils/date';
 
 export interface ItemFieldValues {
   quantity: number;
@@ -16,18 +15,18 @@ export interface ItemFieldValues {
   reminderDays: number;
 }
 
-export function isComplete(values: ItemFieldValues): boolean {
-  return Boolean(values.expiryDate) && !isDateInPast(values.expiryDate);
+export function isComplete(values: ItemFieldValues, plan: ExpiryPlan): boolean {
+  return Boolean(values.expiryDate) && !getExpiryError(values.expiryDate, plan.latestDate);
 }
 
 export interface ItemFieldsProps {
+  foodName: string;
   values: ItemFieldValues;
   onChange: (values: ItemFieldValues) => void;
-  suggestion?: ShelfLifeSuggestion | null;
+  plan: ExpiryPlan;
 }
 
-export function ItemFields({ values, onChange, suggestion }: ItemFieldsProps) {
-  const isPast = Boolean(values.expiryDate) && isDateInPast(values.expiryDate);
+export function ItemFields({ foodName, values, onChange, plan }: ItemFieldsProps) {
   return (
     <View style={styles.fields}>
       <View>
@@ -37,12 +36,11 @@ export function ItemFields({ values, onChange, suggestion }: ItemFieldsProps) {
           onChange={(quantity) => onChange({ ...values, quantity })}
         />
       </View>
-      <DateField
-        value={values.expiryDate || undefined}
+      <ExpiryField
+        foodName={foodName}
+        value={values.expiryDate}
         onChange={(expiryDate) => onChange({ ...values, expiryDate })}
-        error={isPast ? 'Pick today or a later date' : false}
-        suggestedDays={suggestion?.days}
-        suggestionLabel={suggestion?.label}
+        plan={plan}
       />
       <ReminderChipGroup
         selectedDays={values.reminderDays}
